@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>كريدي الزبناء · BENAADI PEINTURE</title>
+<title>الكريدي والأرباح اليومية · BENAADI PEINTURE</title>
 <style>
   :root{
     --teal:#0f766e; --teal2:#149b8f; --teal3:#14b8a6;
@@ -57,6 +57,9 @@
     background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px;
     font-size:12.5px; font-family:inherit; color:var(--muted); box-shadow:var(--shadow); cursor:pointer; white-space:nowrap;
   }
+  .seg{display:flex; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:3px; box-shadow:var(--shadow); gap:2px}
+  .seg button{border:0; background:none; font-family:inherit; font-size:12.5px; font-weight:700; color:var(--muted); padding:7px 11px; border-radius:11px; cursor:pointer; white-space:nowrap}
+  .seg button.on{background:#e6f4f2; color:var(--teal)}
   .toggle.on{background:#e6f4f2; border-color:#a7d9d3; color:var(--teal); font-weight:700}
 
   .list{padding:10px 14px 0; display:flex; flex-direction:column; gap:9px}
@@ -144,14 +147,14 @@
 <header>
   <div class="brand">
     <div>
-      <h1>كريدي الزبناء</h1>
+      <h1>الكريدي والأرباح اليومية</h1>
       <small>BENAADI PEINTURE</small>
     </div>
     <button class="refresh" id="btnRefresh">تحديث</button>
   </div>
   <div class="total">
     <div>
-      <div class="lbl">مجموع الكريدي الباقي</div>
+      <div class="lbl" id="totLbl">مجموع الكريدي الباقي عند الزبناء</div>
       <div class="val"><span id="totVal" class="num">—</span><small>درهم</small></div>
     </div>
     <div class="pill" id="cntPill">— زبون</div>
@@ -160,7 +163,10 @@
 
 <div class="tools">
   <input class="search" id="q" placeholder="قلّب على زبون…" autocomplete="off">
-  <button class="toggle" id="btnSup">الموردون</button>
+  <div class="seg" id="seg">
+    <button data-m="clients" class="on">الزبناء</button>
+    <button data-m="suppliers">الموردون</button>
+  </div>
 </div>
 
 <div id="err" class="err" style="display:none"></div>
@@ -200,7 +206,7 @@ const LS_CACHE = 'benaadi_debts_cache_v1';
 
 let rows = [];          // [{id,date,customer,amount,desc}]
 let avances = loadAvances();
-let showSuppliers = false;
+let mode = 'clients'; // clients | suppliers
 let openCustomer = null;
 
 function loadAvances(){
@@ -329,13 +335,14 @@ function render(){
   const q = document.getElementById('q').value.trim().toLowerCase();
   const map = totals();
   let names = Object.keys(map);
-  names = names.filter(n => showSuppliers || !isSupplier(n));
+  names = names.filter(n => mode === 'suppliers' ? isSupplier(n) : !isSupplier(n));
   if (q) names = names.filter(n => n.toLowerCase().indexOf(q) > -1);
   names.sort((a,b) => map[b] - map[a]);
 
   const sum = names.reduce((s,n)=>s+map[n],0);
   document.getElementById('totVal').textContent = nfmt(sum);
-  document.getElementById('cntPill').textContent = names.length + ' زبون';
+  document.getElementById('totLbl').textContent = mode === 'suppliers' ? 'مجموع اللي باقي عند الموردين' : 'مجموع الكريدي الباقي عند الزبناء';
+  document.getElementById('cntPill').textContent = names.length + (mode === 'suppliers' ? ' مورد' : ' زبون');
 
   const list = document.getElementById('list');
   list.innerHTML = '';
@@ -513,11 +520,11 @@ function switchTab(which){
   render();
   refresh();
   document.getElementById('q').addEventListener('input', render);
-  document.getElementById('btnSup').addEventListener('click', function(){
-    showSuppliers = !showSuppliers;
-    this.classList.toggle('on', showSuppliers);
+  document.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', function(){
+    mode = this.dataset.m;
+    document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === this));
     render();
-  });
+  }));
   document.getElementById('btnRefresh').addEventListener('click', refresh);
   document.getElementById('tabCredit').addEventListener('click', () => switchTab('credit'));
   document.getElementById('tabProfit').addEventListener('click', () => switchTab('profit'));
@@ -527,6 +534,7 @@ function switchTab(which){
   document.getElementById('dLast').addEventListener('click', () => { const d = [...new Set(orders.map(o=>o.date))].sort().pop(); if (d){ curDate = d; renderProfit(); } });
   curDate = todayStr();
   const h = location.hash || '';
+  if (h === '#suppliers') { mode = 'suppliers'; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x.dataset.m === 'suppliers')); }
   if (h.indexOf('#profit') === 0) {
     const d = h.split('=')[1];
     if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) curDate = d;
