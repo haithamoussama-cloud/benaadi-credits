@@ -155,6 +155,22 @@
   .mbtns button{flex:1; border-radius:12px; padding:13px; font-family:inherit; font-size:14px; font-weight:800; cursor:pointer; border:0}
   .mbtns .save{background:linear-gradient(135deg,#0f766e,#14b8a6); color:#fff}
   .mbtns .cancel{background:#e2e8f0; color:#334155}
+  #printArea{display:none}
+  @media print{
+    body > *{display:none !important}
+    #printArea{display:block !important; padding:0; color:#000; font-family:Tahoma,Arial,sans-serif}
+    @page{size:A5; margin:12mm}
+  }
+  .pr-head{text-align:center; margin-bottom:14px}
+  .pr-head h1{margin:0; font-size:20px; letter-spacing:1px}
+  .pr-head p{margin:2px 0; font-size:11px; color:#555}
+  .pr-sub{display:flex; justify-content:space-between; font-size:12px; border-bottom:2px solid #0f766e; padding-bottom:8px; margin-bottom:10px}
+  .pr-t{width:100%; border-collapse:collapse; font-size:12px; margin-bottom:10px}
+  .pr-t th{background:#0f766e; color:#fff; padding:6px; text-align:right; font-weight:700}
+  .pr-t td{padding:6px; border-bottom:1px solid #ddd; text-align:right}
+  .pr-t td.n{text-align:left; direction:ltr; white-space:nowrap}
+  .pr-tot{margin-top:8px; font-size:14px; font-weight:800; text-align:left; border-top:2px solid #0f766e; padding-top:8px}
+  .pr-foot{margin-top:22px; font-size:10.5px; color:#666; text-align:center}
   .copied{position:fixed; bottom:18px; left:50%; transform:translateX(-50%) translateY(20px); background:#0f172a; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; opacity:0; transition:all .25s ease; z-index:60}
   .copied.show{opacity:1; transform:translateX(-50%) translateY(0)}
 </style>
@@ -167,7 +183,7 @@
       <h1>الكريدي والأرباح اليومية</h1>
       <small>BENAADI PEINTURE</small>
     </div>
-    <button class="refresh" id="btnRefresh">تحديث</button>
+    <div style="display:flex;gap:6px"><button class="refresh" id="btnShare">مشاركة</button><button class="refresh" id="btnRefresh">تحديث</button></div>
   </div>
   <div class="total">
     <div>
@@ -187,6 +203,7 @@
 </div>
 
 <div id="err" class="err" style="display:none"></div>
+<div id="promBanner" style="padding:12px 14px 0; display:none"></div>
 <div class="list" id="list"></div>
 <div class="empty" id="empty" style="display:none">ما كاين حتى شي كريدي.</div>
 
@@ -208,7 +225,23 @@
 <div class="nav">
   <button id="tabCredit" class="on"><span class="ic">💳</span>الكريدي</button>
   <button id="tabProfit"><span class="ic">📈</span>الأرباح اليومية</button>
+  <button id="tabLog"><span class="ic">🧾</span>الحركات</button>
+  <button id="tabStats"><span class="ic">📊</span>إحصائيات</button>
 </div>
+
+<div id="logView" style="display:none">
+  <div class="tools"><input class="search" id="logQ" placeholder="قلّب على زبون…" autocomplete="off"></div>
+  <div class="list" id="logList"></div>
+</div>
+
+<div id="statsView" style="display:none">
+  <div class="list" id="statsCards" style="padding-top:14px"></div>
+  <div class="sec" style="padding-top:14px"><h3>الأرباح آخر 30 يوم</h3><div id="chart" style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow)"></div></div>
+  <div class="sec"><h3>أكثر الزبناء ربحاً</h3><div id="topCust" class="list" style="padding:0"></div></div>
+  <div class="sec"><h3>أكثر السلع ربحاً</h3><div id="topProd" class="list" style="padding:0"></div></div>
+</div>
+
+<div id="printArea"></div>
 
 <div class="backdrop" id="backdrop"></div>
 <div class="sheet" id="sheet"></div>
@@ -245,7 +278,7 @@ const LS_LOCAL = 'benaadi_local_v1';
 let rows = [];          // [{id,date,customer,amount,desc}]
 let avances = loadAvances();
 let local = loadLocal();
-function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [] }; } catch(e){ return { credits: [] }; } }
+function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [], promises: v.promises || [] }; } catch(e){ return { credits: [], promises: [] }; } }
 function saveLocal(){ localStorage.setItem(LS_LOCAL, JSON.stringify(local)); }
 let mode = 'clients'; // clients | suppliers
 let openCustomer = null;
@@ -343,11 +376,21 @@ let orders = [];   // {date, customer, product, qty, price, total, profit}
 let expenses = []; // {date, amount, note}
 let curDate = '';
 
+function normDate(v){
+  if (v == null) return '';
+  const s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0,10);
+  const m = s.match(/^Date\((\d+),(\d+),(\d+)/);
+  if (m) return `${m[1]}-${String(+m[2]+1).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+  const n = Number(s);
+  if (!isNaN(n) && n > 20000 && n < 80000) { const d = new Date(Date.UTC(1899,11,30) + n*86400000); return d.toISOString().slice(0,10); }
+  return s.slice(0,10);
+}
 function loadOrders(){
   return gviz('أوردرات').then(table => {
     const out = [];
     table.forEach(c => {
-      const date = c[1] ? String(c[1]).slice(0,10) : '';
+      const date = normDate(c[1]);
       const product = c[3] ? String(c[3]).trim() : '';
       if (!date || !product) return;
       const qty = parseNum(c[4]), price = parseNum(c[5]), total = parseNum(c[6]);
@@ -360,7 +403,7 @@ function loadExpenses(){
   return gviz('المصاريف').then(table => {
     const out = [];
     table.forEach(c => {
-      const date = gdate(c[1]); const amount = parseNum(c[4]);
+      const date = normDate(c[1]); const amount = parseNum(c[4]);
       if (!date || !(amount > 0)) return;
       out.push({ date, amount, note: c[3] ? String(c[3]) : '' });
     });
@@ -462,6 +505,25 @@ function openSheet(customer){
       ${pays.length ? pays.map(p => `<div class="payh"><div class="a num">${nfmt(p.amount)}</div><div class="m">${new Date(p.ts).toLocaleDateString('fr-MA')}</div><button class="x" data-del="${p.id}">حذف</button></div>`).join('') : '<div class="note">ما كاين حتى شي دفعة.</div>'}
       <div class="note">الدفعات كتسجل فالتيليفون ديالك وكتنقص أوتوماتيك من الباقي. الإجمالي الأصلي: <b class="num">${nfmt(gross)}</b> درهم.</div>
     </div>
+
+    <div class="sec">
+      <h3>وعد بالدفع</h3>
+      <div class="pay">
+        <div class="row">
+          <input id="promAmt" type="number" inputmode="decimal" placeholder="المبلغ">
+          <input id="promDate" type="date" style="flex:0 0 46%">
+        </div>
+        <div class="quick"><button id="btnProm">تسجيل الوعد</button></div>
+      </div>
+      <div id="promList"></div>
+    </div>
+
+    <div class="sec" style="padding-bottom:10px">
+      <div class="quick" style="margin-top:0">
+        <button id="btnStatement" style="flex:1;background:#0f766e;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:13px">🧾 كشف الحساب (PDF)</button>
+        <button id="btnStmtShare" style="flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:800;font-size:13px">📤 إرسال كشف الحساب</button>
+      </div>
+    </div>
   `;
   sheet.classList.add('show');
   document.getElementById('backdrop').classList.add('show');
@@ -515,7 +577,7 @@ async function refresh(){
     const exps = await loadExpenses();
     rows = debts; orders = ords; expenses = exps;
     localStorage.setItem(LS_CACHE, JSON.stringify({rows, orders, expenses}));
-    if (document.getElementById('profitView').style.display === 'block') renderProfit(); else render();
+    if (typeof refreshActiveView === 'function') refreshActiveView(); else if (document.getElementById('profitView').style.display === 'block') renderProfit(); else render();
     toast('تحديث…');
   }catch(e){
     document.getElementById('err').style.display = 'block';
@@ -636,5 +698,246 @@ function initAdd(){
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
+
+<script>
+/* ================= EXTENSIONS ================= */
+function parseLocalDate(d){ return new Date(d + 'T12:00:00'); }
+function dateOfTs(ts){ const d=new Date(ts); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function daysSince(d){ return Math.round((parseLocalDate(todayStr()) - parseLocalDate(d))/86400000); }
+
+/* ---- 1) share summary ---- */
+function buildSummary(){
+  const map = totals();
+  const clients = Object.keys(map).filter(n=>!isSupplier(n)&&map[n]>0).sort((a,b)=>map[b]-map[a]);
+  const sups = Object.keys(map).filter(n=>isSupplier(n)&&map[n]>0).sort((a,b)=>map[b]-map[a]);
+  let t = '*BENAADI PEINTURE — ملخص الكريدي*\n' + todayStr() + '\n\n*الزبناء:*\n';
+  clients.forEach(n=>{ t += n + ' — ' + nfmt(map[n]) + ' درهم\n'; });
+  t += 'المجموع: ' + nfmt(clients.reduce((s,n)=>s+map[n],0)) + ' درهم\n';
+  if (sups.length){
+    t += '\n*الموردون:*\n';
+    sups.forEach(n=>{ t += n + ' — ' + nfmt(map[n]) + ' درهم\n'; });
+    t += 'المجموع: ' + nfmt(sups.reduce((s,n)=>s+map[n],0)) + ' درهم\n';
+  }
+  return t;
+}
+async function shareSummary(){
+  const text = buildSummary();
+  if (navigator.share){ try { await navigator.share({ text }); return; } catch(e){} }
+  try { await navigator.clipboard.writeText(text); toast('تنسخ الملخص ✅'); } catch(e){ window.prompt('انسخ الملخص:', text); }
+}
+
+/* ---- 2) log of movements ---- */
+function allEvents(){
+  const ev=[];
+  rows.forEach(r=>ev.push({type:'credit', ts:r.date, customer:r.customer, amount:r.amount, note:r.desc||'كريدي'}));
+  local.credits.forEach(c=>ev.push({type:'credit', ts:dateOfTs(c.ts), customer:c.name, amount:c.amount||0, note:c.note||'كريدي جديد'}));
+  avances.forEach(a=>ev.push({type:'pay', ts:dateOfTs(a.ts), customer:a.customer, amount:a.amount, note:'دفعة'}));
+  ev.sort((a,b)=> a.ts<b.ts ? 1 : a.ts>b.ts ? -1 : 0);
+  return ev;
+}
+function renderLog(){
+  const q=(document.getElementById('logQ').value||'').trim().toLowerCase();
+  let ev=allEvents();
+  if(q) ev=ev.filter(e=>e.customer.toLowerCase().indexOf(q)>-1);
+  const el=document.getElementById('logList');
+  if(!ev.length){ el.innerHTML='<div class="note">ما كاين حتى شي حركة.</div>'; return; }
+  el.innerHTML=ev.slice(0,250).map(e=>{
+    const pay=e.type==='pay';
+    return '<div class="cust" data-c="'+escapeHtml(e.customer)+'"><div class="avatar" style="'+(pay?'background:#e7f6ee;color:#0f766e':'background:#fff1f1;color:#b91c1c')+'">'+(pay?'↓':'+')+'</div><div class="who"><div class="name">'+escapeHtml(e.customer)+'</div><div class="sub">'+e.ts+' · '+escapeHtml(String(e.note).slice(0,60))+'</div></div><div class="amt num" style="color:'+(pay?'var(--good)':'var(--bad)')+'">'+(pay?'−':'+')+nfmt(e.amount)+'</div></div>';
+  }).join('');
+  el.querySelectorAll('[data-c]').forEach(n=>n.onclick=()=>openSheet(n.dataset.c));
+}
+
+/* ---- 3) old credit highlight ---- */
+function oldestDateByCustomer(){
+  const m={};
+  rows.forEach(r=>{ if(r.amount>0 && (!m[r.customer] || r.date<m[r.customer])) m[r.customer]=r.date; });
+  local.credits.forEach(c=>{ if((c.amount||0)>0){ const d=dateOfTs(c.ts); if(!m[c.name] || d<m[c.name]) m[c.name]=d; } });
+  return m;
+}
+function decorateList(){
+  const map=totals(), od=oldestDateByCustomer();
+  const list=document.getElementById('list');
+  const items=[...list.children];
+  const late=[];
+  items.forEach(el=>{
+    const nameEl=el.querySelector('.name'); if(!nameEl) return;
+    const txt=nameEl.textContent.replace('مورد','').trim();
+    const key=Object.keys(map).find(k=>k===txt); if(!key) return;
+    const days=od[key]?daysSince(od[key]):0;
+    if(map[key]>0 && days>=30){
+      nameEl.insertAdjacentHTML('beforeend',' <span class="tag" style="background:#fee2e2;color:#b91c1c">متأخر '+days+' يوم</span>');
+      el.style.borderColor='#fecaca'; el.style.background='#fff7f7';
+      late.push(el);
+    }
+  });
+  late.reverse().forEach(el=>list.prepend(el));
+}
+
+/* ---- 4) payment promises ---- */
+function renderPromises(){
+  const b=document.getElementById('promBanner');
+  const t=todayStr();
+  const due=local.promises.filter(p=>!p.done && p.due<=t).sort((a,b2)=> a.due<b2.due ? -1 : 1);
+  if(!due.length){ b.style.display='none'; b.innerHTML=''; return; }
+  b.style.display='block';
+  b.innerHTML='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:12px 14px"><div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px">📌 وعود بالدفع اليوم ('+due.length+')</div>'+due.map(p=>'<div data-c="'+escapeHtml(p.customer)+'" style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed #fed7aa;cursor:pointer"><span style="font-size:13px;font-weight:700">'+escapeHtml(p.customer)+'</span><span class="num" style="font-weight:800;color:#b45309">'+nfmt(p.amount)+' · '+p.due+(p.due<t?' (فات)':'')+'</span></div>').join('')+'</div>';
+  b.querySelectorAll('[data-c]').forEach(el=>el.onclick=()=>openSheet(el.dataset.c));
+}
+
+/* ---- 5) statement ---- */
+function statementHTML(customer){
+  const mine=rows.filter(r=>r.customer===customer);
+  const myLocal=local.credits.filter(c=>c.name===customer);
+  const pays=avances.filter(a=>a.customer===customer).sort((a,b)=>a.ts-b.ts);
+  const gross=mine.reduce((s,r)=>s+r.amount,0)+myLocal.reduce((s,c)=>s+(c.amount||0),0);
+  const paid=pays.reduce((s,p)=>s+p.amount,0);
+  const rest=Math.max(0,gross-paid);
+  let h='<div class="pr-head"><h1>BENAADI PEINTURE</h1><p>كشف حساب</p></div>'+
+    '<div class="pr-sub"><span>الزبون: '+escapeHtml(customer)+'</span><span>التاريخ: '+todayStr()+'</span></div>'+
+    '<table class="pr-t"><tr><th>التاريخ</th><th>البيان</th><th>المبلغ (درهم)</th></tr>';
+  mine.forEach(r=>{ h+='<tr><td class="n">'+escapeHtml(r.date)+'</td><td>'+escapeHtml(String(r.desc||'كريدي').slice(0,90))+'</td><td class="n">'+nfmt(r.amount)+'</td></tr>'; });
+  myLocal.forEach(c=>{ h+='<tr><td class="n">'+dateOfTs(c.ts)+'</td><td>'+escapeHtml(String(c.note||'كريدي').slice(0,90))+'</td><td class="n">'+nfmt(c.amount||0)+'</td></tr>'; });
+  h+='</table>';
+  if(pays.length){
+    h+='<table class="pr-t"><tr><th>تاريخ الدفعة</th><th>البيان</th><th>المبلغ (درهم)</th></tr>';
+    pays.forEach(p=>{ h+='<tr><td class="n">'+dateOfTs(p.ts)+'</td><td>دفعة</td><td class="n">− '+nfmt(p.amount)+'</td></tr>'; });
+    h+='</table>';
+  }
+  h+='<div class="pr-tot">المجموع: '+nfmt(gross)+' درهم &nbsp;·&nbsp; المدفوع: '+nfmt(paid)+' درهم &nbsp;·&nbsp; الباقي: '+nfmt(rest)+' درهم</div>'+
+     '<div class="pr-foot">BENAADI PEINTURE — شكراً لتعاملكم معنا</div>';
+  return h;
+}
+function printStatement(customer){
+  document.getElementById('printArea').innerHTML=statementHTML(customer);
+  window.print();
+}
+function statementText(customer){
+  const mine=rows.filter(r=>r.customer===customer);
+  const myLocal=local.credits.filter(c=>c.name===customer);
+  const pays=avances.filter(a=>a.customer===customer).sort((a,b)=>a.ts-b.ts);
+  const gross=mine.reduce((s,r)=>s+r.amount,0)+myLocal.reduce((s,c)=>s+(c.amount||0),0);
+  const paid=pays.reduce((s,p)=>s+p.amount,0);
+  let t='*BENAADI PEINTURE — كشف حساب*\n'+customer+'\n'+todayStr()+'\n\n*البونات:*\n';
+  mine.forEach(r=>{ t+='• '+r.date+' — '+nfmt(r.amount)+' درهم\n'; });
+  myLocal.forEach(c=>{ t+='• '+dateOfTs(c.ts)+' — '+nfmt(c.amount||0)+' درهم\n'; });
+  if(pays.length){ t+='\n*الدفعات:*\n'; pays.forEach(p=>{ t+='• '+dateOfTs(p.ts)+' — '+nfmt(p.amount)+' درهم\n'; }); }
+  t+='\nالمجموع: '+nfmt(gross)+' درهم\nالمدفوع: '+nfmt(paid)+' درهم\n*الباقي: '+nfmt(Math.max(0,gross-paid))+' درهم*';
+  return t;
+}
+async function shareStatement(customer){
+  const text=statementText(customer);
+  if (navigator.share){ try { await navigator.share({ text }); return; } catch(e){} }
+  try { await navigator.clipboard.writeText(text); toast('تنسخ كشف الحساب ✅'); } catch(e){ window.prompt('انسخ كشف الحساب:', text); }
+}
+
+/* ---- 7) statistics ---- */
+function renderStats(){
+  const anchor = orders.length ? orders.map(o=>o.date).sort().pop() : todayStr();
+  const ad = parseLocalDate(anchor);
+  const days=[];
+  for(let i=29;i>=0;i--){ const d=new Date(ad); d.setDate(d.getDate()-i); days.push(dateOfTs(d.getTime())); }
+  const from=days[0];
+  const os=orders.filter(o=>o.date>=from);
+  const sales=os.reduce((s,o)=>s+o.total,0);
+  const known=os.filter(o=>o.profit!==null);
+  const profit=known.reduce((s,o)=>s+o.profit,0);
+  const exp=expenses.filter(e=>e.date>=from).reduce((s,e)=>s+e.amount,0);
+  const pct=sales>0?profit/sales*100:0;
+  document.getElementById('statsCards').innerHTML=
+    '<div class="cust" style="cursor:default"><div class="who"><div class="sub">مبيعات آخر 30 يوم (حتى '+anchor+')</div><div class="name num" style="font-size:19px">'+nfmt(sales)+' درهم</div></div></div>'+
+    '<div class="cust" style="cursor:default"><div class="who"><div class="sub">الربح · هامش '+pct.toFixed(1)+'%</div><div class="name num" style="font-size:19px;color:var(--good)">'+nfmt(profit)+' درهم</div></div></div>'+
+    '<div class="cust" style="cursor:default"><div class="who"><div class="sub">المصاريف</div><div class="name num" style="font-size:19px;color:var(--gold)">'+nfmt(exp)+' درهم</div></div></div>'+
+    '<div class="cust" style="cursor:default"><div class="who"><div class="sub">الصافي</div><div class="name num" style="font-size:21px;color:'+((profit-exp)>=0?'var(--teal)':'var(--bad)')+'">'+((profit-exp)>=0?'+ ':'')+nfmt(profit-exp)+' درهم</div></div></div>';
+
+  document.getElementById('statsCards').insertAdjacentHTML('afterend','<div class="note" style="padding:4px 4px 0">الربح محسوب على السلع اللي عندها ثمن شراء معروف فقط.</div>');
+  const perDay=days.map(d=>{ const p=os.filter(o=>o.date===d).reduce((s,o)=>s+(o.profit||0),0); return {d,p}; });
+  const max=Math.max(1,...perDay.map(x=>Math.abs(x.p)));
+  let bars='<div style="display:flex;align-items:flex-end;gap:3px;height:120px">';
+  perDay.forEach(x=>{ const h=Math.round(Math.abs(x.p)/max*100); bars+='<div title="'+x.d+' · '+nfmt(x.p)+'" style="flex:1;height:'+Math.max(h,2)+'%;background:'+(x.p>=0?'linear-gradient(180deg,#14b8a6,#0f766e)':'#b91c1c')+';border-radius:4px 4px 0 0"></div>'; });
+  bars+='</div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:6px"><span>'+days[0].slice(5)+'</span><span>'+days[29].slice(5)+'</span></div>';
+  document.getElementById('chart').innerHTML=bars;
+
+  const byCust={}; os.forEach(o=>{ if(o.profit===null) return; byCust[o.customer]=byCust[o.customer]||{p:0,s:0}; byCust[o.customer].p+=o.profit; byCust[o.customer].s+=o.total; });
+  const tc=Object.keys(byCust).sort((a,b)=>byCust[b].p-byCust[a].p).slice(0,6);
+  document.getElementById('topCust').innerHTML=tc.map(n=>'<div class="cust" data-c="'+escapeHtml(n)+'"><div class="who"><div class="name">'+escapeHtml(n)+'</div><div class="sub">مبيعات '+nfmt(byCust[n].s)+' درهم</div></div><div class="amt num" style="color:var(--good)">+'+nfmt(byCust[n].p)+'</div></div>').join('');
+  document.querySelectorAll('#topCust [data-c]').forEach(el=>el.onclick=()=>openSheet(el.dataset.c));
+
+  const byProd={}; os.forEach(o=>{ if(o.profit===null) return; byProd[o.product]=byProd[o.product]||{p:0,q:0}; byProd[o.product].p+=o.profit; byProd[o.product].q+=o.qty; });
+  const tp=Object.keys(byProd).sort((a,b)=>byProd[b].p-byProd[a].p).slice(0,8);
+  document.getElementById('topProd').innerHTML=tp.map(n=>'<div class="cust" style="cursor:default"><div class="who"><div class="name">'+escapeHtml(n)+'</div><div class="sub">'+nfmt(byProd[n].q)+' pcs</div></div><div class="amt num" style="color:var(--good)">+'+nfmt(byProd[n].p)+'</div></div>').join('');
+}
+
+function refreshActiveView(){
+  render();
+  if (document.getElementById('statsView').style.display==='block') renderStats();
+  else if (document.getElementById('logView').style.display==='block') renderLog();
+  else if (document.getElementById('profitView').style.display==='block') renderProfit();
+  else render();
+}
+
+/* ---- wiring ---- */
+const __baseRender = render;
+render = function(){
+  __baseRender();
+  decorateList();
+  renderPromises();
+};
+
+const __baseSwitchTab = switchTab;
+switchTab = function(which){
+  const credit = which === 'credit';
+  const profit = which === 'profit';
+  const log = which === 'log';
+  const stats = which === 'stats';
+  document.getElementById('profitView').style.display = profit ? 'block' : 'none';
+  document.getElementById('logView').style.display = log ? 'block' : 'none';
+  document.getElementById('statsView').style.display = stats ? 'block' : 'none';
+  document.getElementById('list').style.display = credit ? 'flex' : 'none';
+  document.querySelector('.tools').style.display = credit ? 'flex' : 'none';
+  document.getElementById('promBanner').style.display = credit ? document.getElementById('promBanner').style.display : 'none';
+  if(!credit) document.getElementById('empty').style.display='none';
+  ['tabCredit','tabProfit','tabLog','tabStats'].forEach(id=>document.getElementById(id).classList.toggle('on', id === (credit?'tabCredit':profit?'tabProfit':log?'tabLog':'tabStats')));
+  if (credit) render();
+  else if (profit) renderProfit();
+  else if (log) renderLog();
+  else renderStats();
+};
+
+const __baseOpenSheet = openSheet;
+openSheet = function(customer){
+  __baseOpenSheet(customer);
+  const list=document.getElementById('promList');
+  if(list){
+    const ps=local.promises.filter(p=>p.customer===customer).sort((a,b)=>a.due<b.due?-1:1);
+    list.innerHTML = ps.length ? ps.map(p=>'<div class="payh"><div class="a num" style="color:var(--gold)">'+nfmt(p.amount)+'</div><div class="m">'+p.due+(p.due<todayStr()?' (فات)':'')+'</div><button class="x" data-delp="'+p.id+'">حذف</button></div>').join('') : '';
+    list.querySelectorAll('[data-delp]').forEach(b=>b.onclick=()=>{ local.promises=local.promises.filter(p=>p.id!==b.dataset.delp); saveLocal(); openSheet(customer); });
+    document.getElementById('btnProm').onclick=()=>{
+      const a=parseFloat(String(document.getElementById('promAmt').value).replace(',','.'));
+      const d=document.getElementById('promDate').value;
+      if(!(a>0)||!d){ toast('دخّل المبلغ والتاريخ'); return; }
+      local.promises.push({ id:'w'+Date.now(), customer, amount:Math.round(a*100)/100, due:d, ts:Date.now() });
+      saveLocal(); openSheet(customer); toast('تسجل الوعد ✅');
+    };
+    document.getElementById('btnStatement').onclick=()=>printStatement(customer);
+    document.getElementById('btnStmtShare').onclick=()=>shareStatement(customer);
+  }
+};
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('btnShare').addEventListener('click', shareSummary);
+  document.getElementById('tabLog').addEventListener('click', ()=>switchTab('log'));
+  document.getElementById('tabStats').addEventListener('click', ()=>switchTab('stats'));
+  document.getElementById('logQ').addEventListener('input', renderLog);
+});
+setTimeout(()=>{ const h=location.hash||''; if(h==='#log') switchTab('log'); else if(h==='#stats') switchTab('stats'); }, 300);
+if (document.readyState !== 'loading') {
+  const bs=document.getElementById('btnShare'); if(bs && !bs.dataset.b){ bs.dataset.b='1'; bs.addEventListener('click', shareSummary); }
+  const tl=document.getElementById('tabLog'); if(tl && !tl.dataset.b){ tl.dataset.b='1'; tl.addEventListener('click', ()=>switchTab('log')); }
+  const ts=document.getElementById('tabStats'); if(ts && !ts.dataset.b){ ts.dataset.b='1'; ts.addEventListener('click', ()=>switchTab('stats')); }
+  const lq=document.getElementById('logQ'); if(lq && !lq.dataset.b){ lq.dataset.b='1'; lq.addEventListener('input', renderLog); }
+}
+</script>
+
 </body>
 </html>
