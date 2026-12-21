@@ -138,7 +138,7 @@
   .nav button{flex:1; background:none; border:0; padding:8px 4px; font-family:inherit; font-size:12.5px; color:var(--muted); font-weight:700; border-radius:12px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px}
   .nav button .ic{font-size:18px; line-height:1}
   .nav button.on{color:var(--teal); background:#e6f4f2}
-  .fab{position:fixed; bottom:calc(env(safe-area-inset-bottom) + 78px); inset-inline-start:16px; z-index:35; width:56px; height:56px; border-radius:50%; border:0; background:linear-gradient(135deg,#0f766e,#14b8a6); color:#fff; font-size:30px; line-height:1; box-shadow:0 12px 26px -10px rgba(15,118,110,.8); cursor:pointer}
+  .fab{position:fixed; bottom:calc(env(safe-area-inset-bottom) + 78px); inset-inline-start:16px; z-index:35; height:52px; padding:0 20px; border-radius:26px; border:0; background:linear-gradient(135deg,#0f766e,#14b8a6); color:#fff; font-size:15px; font-weight:800; font-family:inherit; line-height:1; box-shadow:0 12px 26px -10px rgba(15,118,110,.8); cursor:pointer; display:flex; align-items:center; gap:6px}
   .fab:active{transform:scale(.94)}
   .modal{position:fixed; inset:0; z-index:55; display:none; align-items:flex-end; justify-content:center; background:rgba(15,23,42,.5); backdrop-filter:blur(3px)}
   .modal.show{display:flex}
@@ -187,7 +187,7 @@
   </div>
   <div class="total">
     <div>
-      <div class="lbl" id="totLbl">مجموع الكريدي الباقي عند الزبناء</div>
+      <div class="lbl" id="totLbl">مجموع الكريدي المتبقي على العملاء</div>
       <div class="val"><span id="totVal" class="num">—</span><small>درهم</small></div>
     </div>
     <div class="pill" id="cntPill">— زبون</div>
@@ -195,7 +195,7 @@
 </header>
 
 <div class="tools">
-  <input class="search" id="q" placeholder="قلّب على زبون…" autocomplete="off">
+  <input class="search" id="q" placeholder="ابحث عن عميل…" autocomplete="off">
   <div class="seg" id="seg">
     <button data-m="clients" class="on">الزبناء</button>
     <button data-m="suppliers">الموردون</button>
@@ -205,17 +205,17 @@
 <div id="err" class="err" style="display:none"></div>
 <div id="promBanner" style="padding:12px 14px 0; display:none"></div>
 <div class="list" id="list"></div>
-<div class="empty" id="empty" style="display:none">ما كاين حتى شي كريدي.</div>
+<div class="empty" id="empty" style="display:none">لا توجد أي أرصدة.</div>
 
 <div id="profitView" style="display:none">
   <div class="tools">
-    <button class="toggle" id="dPrev">‹ اليوم اللي قبل</button>
+    <button class="toggle" id="dPrev">‹ اليوم السابق</button>
     <div style="flex:1; text-align:center; font-weight:800; font-size:14px" id="dLabel">—</div>
-    <button class="toggle" id="dNext">اليوم اللي بعد ›</button>
+    <button class="toggle" id="dNext">اليوم التالي ›</button>
   </div>
   <div class="tools" style="padding-top:6px">
     <button class="toggle" id="dToday">اليوم</button>
-    <button class="toggle" id="dLast">آخر يوم فيه بيع</button>
+    <button class="toggle" id="dLast">آخر يوم به مبيعات</button>
   </div>
   <div class="list" id="pCards" style="padding-top:6px"></div>
   <div class="sec" style="padding-top:14px"><h3>السلع المبيعة</h3><div id="pLines" class="list" style="padding:0"></div></div>
@@ -230,14 +230,14 @@
 </div>
 
 <div id="logView" style="display:none">
-  <div class="tools"><input class="search" id="logQ" placeholder="قلّب على زبون…" autocomplete="off"></div>
+  <div class="tools"><input class="search" id="logQ" placeholder="ابحث عن عميل…" autocomplete="off"></div>
   <div class="list" id="logList"></div>
 </div>
 
 <div id="statsView" style="display:none">
   <div class="list" id="statsCards" style="padding-top:14px"></div>
   <div class="sec" style="padding-top:14px"><h3>الأرباح آخر 30 يوم</h3><div id="chart" style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow)"></div></div>
-  <div class="sec"><h3>أكثر الزبناء ربحاً</h3><div id="topCust" class="list" style="padding:0"></div></div>
+  <div class="sec"><h3>أكثر العملاء ربحاً</h3><div id="topCust" class="list" style="padding:0"></div></div>
   <div class="sec"><h3>أكثر السلع ربحاً</h3><div id="topProd" class="list" style="padding:0"></div></div>
 </div>
 
@@ -245,7 +245,7 @@
 
 <div class="backdrop" id="backdrop"></div>
 <div class="sheet" id="sheet"></div>
-<button class="fab" id="fab">+</button>
+<button class="fab" id="fab"><span style="font-size:22px;line-height:1">＋</span> إضافة عميل / مورد</button>
 
 <div class="modal" id="addModal">
   <div class="mcard">
@@ -253,12 +253,12 @@
     <div class="field">
       <label>النوع</label>
       <div class="seg2" id="addType">
-        <button data-t="client" class="on">زبون</button>
+        <button data-t="client" class="on">العملاء</button>
         <button data-t="supplier">مورد</button>
       </div>
     </div>
     <div class="field"><label>الاسم</label><input id="addName" placeholder="اسم الزبون أو المورد"></div>
-    <div class="field"><label>المبلغ (درهم) — الكريدي اللي باقي عليه</label><input id="addAmt" type="number" inputmode="decimal" placeholder="0"></div>
+    <div class="field"><label>المبلغ (درهم) — الرصيد المتبقي عليه</label><input id="addAmt" type="number" inputmode="decimal" placeholder="0"></div>
     <div class="field"><label>ملاحظة (اختياري)</label><input id="addNote" placeholder="بون جديد، سلعة، أي تفصيل…"></div>
     <div class="field"><label>الهاتف (اختياري)</label><input id="addPhone" type="tel" inputmode="tel" placeholder="06…"></div>
     <div class="mbtns"><button class="cancel" id="addCancel">إلغاء</button><button class="save" id="addSave">حفظ</button></div>
@@ -426,8 +426,8 @@ function render(){
 
   const sum = names.reduce((s,n)=>s+map[n],0);
   document.getElementById('totVal').textContent = nfmt(sum);
-  document.getElementById('totLbl').textContent = mode === 'suppliers' ? 'مجموع اللي باقي عند الموردين' : 'مجموع الكريدي الباقي عند الزبناء';
-  document.getElementById('cntPill').textContent = names.length + (mode === 'suppliers' ? ' مورد' : ' زبون');
+  document.getElementById('totLbl').textContent = mode === 'suppliers' ? 'مجموع المستحق للموردين' : 'مجموع الكريدي المتبقي على العملاء';
+  document.getElementById('cntPill').textContent = names.length + (mode === 'suppliers' ? ' مورد' : ' عميل');
 
   const list = document.getElementById('list');
   list.innerHTML = '';
@@ -440,7 +440,7 @@ function render(){
       <div class="avatar">${escapeHtml(initials)}</div>
       <div class="who">
         <div class="name">${escapeHtml(n)}${isSupplier(n) ? '<span class="tag sup">مورد</span>' : ''}</div>
-        <div class="sub">${amt <= 0 ? 'مسدد' : 'باقي عليه'}</div>
+        <div class="sub">${amt <= 0 ? 'مسدد' : 'المتبقي عليه'}</div>
       </div>
       <div class="amt num">${nfmt(amt)}<small>درهم</small></div>`;
     el.addEventListener('click', () => openSheet(n));
@@ -480,7 +480,7 @@ function openSheet(customer){
     </div>
 
     <div class="sec" style="padding-top:6px">
-      <button id="btnAddCredit" style="width:100%;background:#fff;border:1px dashed #a7d9d3;color:#0f766e;font-weight:800;font-family:inherit;border-radius:14px;padding:12px;cursor:pointer">+ إضافة كريدي جديد لهاد الزبون</button>
+      <button id="btnAddCredit" style="width:100%;background:#fff;border:1px dashed #a7d9d3;color:#0f766e;font-weight:800;font-family:inherit;border-radius:14px;padding:12px;cursor:pointer">+ إضافة كريدي جديد لهذا العميل</button>
     </div>
 
     <div class="sec">
@@ -502,8 +502,8 @@ function openSheet(customer){
 
     <div class="sec">
       <h3>الدفعات المسجلة (${pays.length})</h3>
-      ${pays.length ? pays.map(p => `<div class="payh"><div class="a num">${nfmt(p.amount)}</div><div class="m">${new Date(p.ts).toLocaleDateString('fr-MA')}</div><button class="x" data-del="${p.id}">حذف</button></div>`).join('') : '<div class="note">ما كاين حتى شي دفعة.</div>'}
-      <div class="note">الدفعات كتسجل فالتيليفون ديالك وكتنقص أوتوماتيك من الباقي. الإجمالي الأصلي: <b class="num">${nfmt(gross)}</b> درهم.</div>
+      ${pays.length ? pays.map(p => `<div class="payh"><div class="a num">${nfmt(p.amount)}</div><div class="m">${new Date(p.ts).toLocaleDateString('fr-MA')}</div><button class="x" data-del="${p.id}">حذف</button></div>`).join('') : '<div class="note">لا توجد دفعات.</div>'}
+      <div class="note">تُسجَّل الدفعات في هاتفك وتُخصم تلقائياً من المتبقي. الإجمالي الأصلي: <b class="num">${nfmt(gross)}</b> درهم.</div>
     </div>
 
     <div class="sec">
@@ -605,10 +605,10 @@ function renderProfit(){
     <div class="cust" style="cursor:default"><div class="who"><div class="sub">الصافي</div><div class="name num" style="font-size:21px;color:${st.net>=0?'var(--teal)':'var(--bad)'}">${st.net>=0?'+ ':''}${nfmt(st.net)} درهم</div></div></div>`;
 
   const linesEl = document.getElementById('pLines');
-  if (!st.lines.length){ linesEl.innerHTML = '<div class="note">ما كاين حتى بيع هاد اليوم.</div>'; }
+  if (!st.lines.length){ linesEl.innerHTML = '<div class="note">لا توجد مبيعات في هذا اليوم.</div>'; }
   else {
     linesEl.innerHTML = st.lines.map(o => {
-      const pf = o.profit===null ? '<span style="color:var(--gold)">بلا ثمن شراء</span>' : (o.profit<0 ? `<span style="color:var(--bad)">${nfmt(o.profit)}</span>` : `<span style="color:var(--good)">+${nfmt(o.profit)}</span>`);
+      const pf = o.profit===null ? '<span style="color:var(--gold)">بدون ثمن شراء</span>' : (o.profit<0 ? `<span style="color:var(--bad)">${nfmt(o.profit)}</span>` : `<span style="color:var(--good)">+${nfmt(o.profit)}</span>`);
       return `<div class="cust" style="cursor:default"><div class="who"><div class="name">${escapeHtml(o.product)}</div><div class="sub">${escapeHtml(o.customer)}</div></div><div style="text-align:left"><div class="amt num" style="color:var(--ink);font-size:14.5px">${nfmt(o.qty)} × ${nfmt(o.price)}</div><div class="sub num" style="text-align:left">${nfmt(o.total)} درهم · ${pf}</div></div></div>`;
     }).join('');
   }
@@ -616,7 +616,7 @@ function renderProfit(){
   // last 7 days
   const dates = [...new Set(orders.map(o=>o.date))].sort().reverse().slice(0,7);
   const wk = dates.map(d => { const s2 = dayStats(d); return `<div class="cust" data-d="${d}"><div class="who"><div class="name num" style="font-size:13.5px">${d}</div><div class="sub">مبيعات ${nfmt(s2.sales)} · مصاريف ${nfmt(s2.exp)}</div></div><div class="amt num" style="color:${s2.net>=0?'var(--good)':'var(--bad)'}">${s2.net>=0?'+':''}${nfmt(s2.net)}</div></div>`; }).join('');
-  document.getElementById('pWeek').innerHTML = wk || '<div class="note">ما كاين حتى شي بيع.</div>';
+  document.getElementById('pWeek').innerHTML = wk || '<div class="note">لا توجد مبيعات.</div>';
   document.querySelectorAll('#pWeek [data-d]').forEach(el => el.onclick = () => { curDate = el.dataset.d; renderProfit(); });
 }
 
@@ -662,7 +662,7 @@ function initAdd(){
     const phone = document.getElementById('addPhone').value.trim();
     if (!name) { document.getElementById('addName').focus(); return; }
     local.credits.push({ id: 'c'+Date.now()+Math.random().toString(36).slice(2,6), name, type: addType, amount: Math.round(amt*100)/100, note, phone, ts: Date.now() });
-    saveLocal(); closeAdd(); render(); toast('تسجل ✅');
+    saveLocal(); closeAdd(); render(); toast('تم التسجيل ✅');
   };
 }
 
@@ -723,7 +723,7 @@ function buildSummary(){
 async function shareSummary(){
   const text = buildSummary();
   if (navigator.share){ try { await navigator.share({ text }); return; } catch(e){} }
-  try { await navigator.clipboard.writeText(text); toast('تنسخ الملخص ✅'); } catch(e){ window.prompt('انسخ الملخص:', text); }
+  try { await navigator.clipboard.writeText(text); toast('تم نسخ الملخص ✅'); } catch(e){ window.prompt('انسخ الملخص:', text); }
 }
 
 /* ---- 2) log of movements ---- */
@@ -740,7 +740,7 @@ function renderLog(){
   let ev=allEvents();
   if(q) ev=ev.filter(e=>e.customer.toLowerCase().indexOf(q)>-1);
   const el=document.getElementById('logList');
-  if(!ev.length){ el.innerHTML='<div class="note">ما كاين حتى شي حركة.</div>'; return; }
+  if(!ev.length){ el.innerHTML='<div class="note">لا توجد حركات.</div>'; return; }
   el.innerHTML=ev.slice(0,250).map(e=>{
     const pay=e.type==='pay';
     return '<div class="cust" data-c="'+escapeHtml(e.customer)+'"><div class="avatar" style="'+(pay?'background:#e7f6ee;color:#0f766e':'background:#fff1f1;color:#b91c1c')+'">'+(pay?'↓':'+')+'</div><div class="who"><div class="name">'+escapeHtml(e.customer)+'</div><div class="sub">'+e.ts+' · '+escapeHtml(String(e.note).slice(0,60))+'</div></div><div class="amt num" style="color:'+(pay?'var(--good)':'var(--bad)')+'">'+(pay?'−':'+')+nfmt(e.amount)+'</div></div>';
@@ -781,7 +781,7 @@ function renderPromises(){
   const due=local.promises.filter(p=>!p.done && p.due<=t).sort((a,b2)=> a.due<b2.due ? -1 : 1);
   if(!due.length){ b.style.display='none'; b.innerHTML=''; return; }
   b.style.display='block';
-  b.innerHTML='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:12px 14px"><div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px">📌 وعود بالدفع اليوم ('+due.length+')</div>'+due.map(p=>'<div data-c="'+escapeHtml(p.customer)+'" style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed #fed7aa;cursor:pointer"><span style="font-size:13px;font-weight:700">'+escapeHtml(p.customer)+'</span><span class="num" style="font-weight:800;color:#b45309">'+nfmt(p.amount)+' · '+p.due+(p.due<t?' (فات)':'')+'</span></div>').join('')+'</div>';
+  b.innerHTML='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:12px 14px"><div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px">📌 وعود الدفع المستحقة اليوم ('+due.length+')</div>'+due.map(p=>'<div data-c="'+escapeHtml(p.customer)+'" style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed #fed7aa;cursor:pointer"><span style="font-size:13px;font-weight:700">'+escapeHtml(p.customer)+'</span><span class="num" style="font-weight:800;color:#b45309">'+nfmt(p.amount)+' · '+p.due+(p.due<t?' (فات)':'')+'</span></div>').join('')+'</div>';
   b.querySelectorAll('[data-c]').forEach(el=>el.onclick=()=>openSheet(el.dataset.c));
 }
 
@@ -828,7 +828,7 @@ function statementText(customer){
 async function shareStatement(customer){
   const text=statementText(customer);
   if (navigator.share){ try { await navigator.share({ text }); return; } catch(e){} }
-  try { await navigator.clipboard.writeText(text); toast('تنسخ كشف الحساب ✅'); } catch(e){ window.prompt('انسخ كشف الحساب:', text); }
+  try { await navigator.clipboard.writeText(text); toast('تم نسخ كشف الحساب ✅'); } catch(e){ window.prompt('انسخ كشف الحساب:', text); }
 }
 
 /* ---- 7) statistics ---- */
@@ -845,12 +845,12 @@ function renderStats(){
   const exp=expenses.filter(e=>e.date>=from).reduce((s,e)=>s+e.amount,0);
   const pct=sales>0?profit/sales*100:0;
   document.getElementById('statsCards').innerHTML=
-    '<div class="cust" style="cursor:default"><div class="who"><div class="sub">مبيعات آخر 30 يوم (حتى '+anchor+')</div><div class="name num" style="font-size:19px">'+nfmt(sales)+' درهم</div></div></div>'+
+    '<div class="cust" style="cursor:default"><div class="who"><div class="sub">مبيعات آخر 30 يوماً (حتى '+anchor+')</div><div class="name num" style="font-size:19px">'+nfmt(sales)+' درهم</div></div></div>'+
     '<div class="cust" style="cursor:default"><div class="who"><div class="sub">الربح · هامش '+pct.toFixed(1)+'%</div><div class="name num" style="font-size:19px;color:var(--good)">'+nfmt(profit)+' درهم</div></div></div>'+
     '<div class="cust" style="cursor:default"><div class="who"><div class="sub">المصاريف</div><div class="name num" style="font-size:19px;color:var(--gold)">'+nfmt(exp)+' درهم</div></div></div>'+
     '<div class="cust" style="cursor:default"><div class="who"><div class="sub">الصافي</div><div class="name num" style="font-size:21px;color:'+((profit-exp)>=0?'var(--teal)':'var(--bad)')+'">'+((profit-exp)>=0?'+ ':'')+nfmt(profit-exp)+' درهم</div></div></div>';
 
-  document.getElementById('statsCards').insertAdjacentHTML('afterend','<div class="note" style="padding:4px 4px 0">الربح محسوب على السلع اللي عندها ثمن شراء معروف فقط.</div>');
+  document.getElementById('statsCards').insertAdjacentHTML('afterend','<div class="note" style="padding:4px 4px 0">الربح محسوب على السلع التي يتوفر لها ثمن شراء معروف فقط.</div>');
   const perDay=days.map(d=>{ const p=os.filter(o=>o.date===d).reduce((s,o)=>s+(o.profit||0),0); return {d,p}; });
   const max=Math.max(1,...perDay.map(x=>Math.abs(x.p)));
   let bars='<div style="display:flex;align-items:flex-end;gap:3px;height:120px">';
@@ -915,9 +915,9 @@ openSheet = function(customer){
     document.getElementById('btnProm').onclick=()=>{
       const a=parseFloat(String(document.getElementById('promAmt').value).replace(',','.'));
       const d=document.getElementById('promDate').value;
-      if(!(a>0)||!d){ toast('دخّل المبلغ والتاريخ'); return; }
+      if(!(a>0)||!d){ toast('أدخل المبلغ والتاريخ'); return; }
       local.promises.push({ id:'w'+Date.now(), customer, amount:Math.round(a*100)/100, due:d, ts:Date.now() });
-      saveLocal(); openSheet(customer); toast('تسجل الوعد ✅');
+      saveLocal(); openSheet(customer); toast('تم تسجيل الوعد ✅');
     };
     document.getElementById('btnStatement').onclick=()=>printStatement(customer);
     document.getElementById('btnStmtShare').onclick=()=>shareStatement(customer);
