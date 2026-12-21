@@ -138,6 +138,23 @@
   .nav button{flex:1; background:none; border:0; padding:8px 4px; font-family:inherit; font-size:12.5px; color:var(--muted); font-weight:700; border-radius:12px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px}
   .nav button .ic{font-size:18px; line-height:1}
   .nav button.on{color:var(--teal); background:#e6f4f2}
+  .fab{position:fixed; bottom:calc(env(safe-area-inset-bottom) + 78px); inset-inline-start:16px; z-index:35; width:56px; height:56px; border-radius:50%; border:0; background:linear-gradient(135deg,#0f766e,#14b8a6); color:#fff; font-size:30px; line-height:1; box-shadow:0 12px 26px -10px rgba(15,118,110,.8); cursor:pointer}
+  .fab:active{transform:scale(.94)}
+  .modal{position:fixed; inset:0; z-index:55; display:none; align-items:flex-end; justify-content:center; background:rgba(15,23,42,.5); backdrop-filter:blur(3px)}
+  .modal.show{display:flex}
+  .mcard{background:var(--bg); width:100%; max-width:520px; border-radius:24px 24px 0 0; padding:16px 16px calc(env(safe-area-inset-bottom) + 18px); max-height:92vh; overflow-y:auto}
+  .mcard h3{margin:4px 0 12px; font-size:16px}
+  .field{margin-bottom:10px}
+  .field label{display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:700}
+  .field input, .field select{width:100%; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:15px; font-family:inherit; background:#fff; color:var(--ink); outline:none}
+  .field input:focus{border-color:var(--teal3)}
+  .seg2{display:flex; gap:6px}
+  .seg2 button{flex:1; border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px; font-family:inherit; font-size:13px; font-weight:700; color:var(--muted); cursor:pointer}
+  .seg2 button.on{background:#e6f4f2; border-color:#a7d9d3; color:var(--teal)}
+  .mbtns{display:flex; gap:8px; margin-top:14px}
+  .mbtns button{flex:1; border-radius:12px; padding:13px; font-family:inherit; font-size:14px; font-weight:800; cursor:pointer; border:0}
+  .mbtns .save{background:linear-gradient(135deg,#0f766e,#14b8a6); color:#fff}
+  .mbtns .cancel{background:#e2e8f0; color:#334155}
   .copied{position:fixed; bottom:18px; left:50%; transform:translateX(-50%) translateY(20px); background:#0f172a; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; opacity:0; transition:all .25s ease; z-index:60}
   .copied.show{opacity:1; transform:translateX(-50%) translateY(0)}
 </style>
@@ -195,6 +212,26 @@
 
 <div class="backdrop" id="backdrop"></div>
 <div class="sheet" id="sheet"></div>
+<button class="fab" id="fab">+</button>
+
+<div class="modal" id="addModal">
+  <div class="mcard">
+    <h3 id="addTitle">إضافة جديدة</h3>
+    <div class="field">
+      <label>النوع</label>
+      <div class="seg2" id="addType">
+        <button data-t="client" class="on">زبون</button>
+        <button data-t="supplier">مورد</button>
+      </div>
+    </div>
+    <div class="field"><label>الاسم</label><input id="addName" placeholder="اسم الزبون أو المورد"></div>
+    <div class="field"><label>المبلغ (درهم) — الكريدي اللي باقي عليه</label><input id="addAmt" type="number" inputmode="decimal" placeholder="0"></div>
+    <div class="field"><label>ملاحظة (اختياري)</label><input id="addNote" placeholder="بون جديد، سلعة، أي تفصيل…"></div>
+    <div class="field"><label>الهاتف (اختياري)</label><input id="addPhone" type="tel" inputmode="tel" placeholder="06…"></div>
+    <div class="mbtns"><button class="cancel" id="addCancel">إلغاء</button><button class="save" id="addSave">حفظ</button></div>
+  </div>
+</div>
+
 <div class="copied" id="toast"></div>
 
 <script>
@@ -203,9 +240,13 @@ const SHEET_NAME = 'الديون';
 const SUPPLIERS = ['سعيد بن عدي','Dar Alwan','Droguerie Dar Alwan','مدرسة الوفاء','تيكيدا','مراكش'];
 const LS_KEY = 'benaadi_avances_v1';
 const LS_CACHE = 'benaadi_debts_cache_v1';
+const LS_LOCAL = 'benaadi_local_v1';
 
 let rows = [];          // [{id,date,customer,amount,desc}]
 let avances = loadAvances();
+let local = loadLocal();
+function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [] }; } catch(e){ return { credits: [] }; } }
+function saveLocal(){ localStorage.setItem(LS_LOCAL, JSON.stringify(local)); }
 let mode = 'clients'; // clients | suppliers
 let openCustomer = null;
 
@@ -232,13 +273,14 @@ function parseNum(v){
   const f = parseFloat(s);
   return isNaN(f) ? 0 : f;
 }
-function isSupplier(name){ return SUPPLIERS.indexOf(name) > -1; }
+function isSupplier(name){ return SUPPLIERS.indexOf(name) > -1 || local.credits.some(c => c.name === name && c.type === 'supplier'); }
 function paidFor(customer){
   return avances.filter(a => a.customer === customer).reduce((s,a)=>s+a.amount,0);
 }
 function totals(){
   const map = {};
   rows.forEach(r => { map[r.customer] = (map[r.customer]||0) + r.amount; });
+  local.credits.forEach(c => { map[c.name] = (map[c.name]||0) + (c.amount||0); });
   Object.keys(map).forEach(c => { map[c] = Math.max(0, Math.round((map[c] - paidFor(c))*100)/100); });
   return map;
 }
@@ -370,6 +412,8 @@ function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;',
 function openSheet(customer){
   openCustomer = customer;
   const mine = rows.filter(r => r.customer === customer);
+  const myLocal = local.credits.filter(c => c.name === customer);
+  const phone = (myLocal.find(c => c.phone) || {}).phone || '';
   const gross = mine.reduce((s,r)=>s+r.amount,0);
   const paid = paidFor(customer);
   const rest = Math.max(0, Math.round((gross - paid)*100)/100);
@@ -388,6 +432,12 @@ function openSheet(customer){
     <div class="sec">
       <h3>البونات</h3>
       ${mine.map(r => `<div class="detail"><div class="d">${escapeHtml(r.date)}</div>${escapeHtml(r.desc || 'كريدي')} — <b class="num">${nfmt(r.amount)}</b></div>`).join('')}
+      ${myLocal.map(c => `<div class="detail"><div class="d">${new Date(c.ts).toLocaleDateString('fr-MA')}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</div>${escapeHtml(c.note || 'كريدي')} — <b class="num">${nfmt(c.amount||0)}</b> <button class="x" data-dell="${c.id}" style="background:none;border:0;color:#b91c1c;font-size:11.5px;font-family:inherit;cursor:pointer">حذف</button></div>`).join('')}
+      ${phone ? `<a href="tel:${escapeHtml(phone)}" style="display:block;text-align:center;background:#e6f4f2;color:#0f766e;font-weight:800;text-decoration:none;border-radius:12px;padding:11px;margin-top:6px">📞 اتصال بـ ${escapeHtml(phone)}</a>` : ''}
+    </div>
+
+    <div class="sec" style="padding-top:6px">
+      <button id="btnAddCredit" style="width:100%;background:#fff;border:1px dashed #a7d9d3;color:#0f766e;font-weight:800;font-family:inherit;border-radius:14px;padding:12px;cursor:pointer">+ إضافة كريدي جديد لهاد الزبون</button>
     </div>
 
     <div class="sec">
@@ -417,6 +467,12 @@ function openSheet(customer){
   document.getElementById('backdrop').classList.add('show');
 
   document.getElementById('btnClose').onclick = closeSheet;
+  const bac = document.getElementById('btnAddCredit');
+  if (bac) bac.onclick = () => openAdd({ name: customer, type: isSupplier(customer) ? 'supplier' : 'client' });
+  sheet.querySelectorAll('[data-dell]').forEach(b => b.onclick = () => {
+    local.credits = local.credits.filter(c => c.id !== b.dataset.dell);
+    saveLocal(); render(); openSheet(customer);
+  });
   document.getElementById('btnPay').onclick = () => {
     const inp = document.getElementById('payAmt');
     const v = parseFloat(String(inp.value).replace(',','.'));
@@ -513,6 +569,41 @@ function switchTab(which){
   if (credit) render(); else renderProfit();
 }
 
+/* ---------- add new (local) ---------- */
+let addType = 'client', addPrefill = null;
+function openAdd(prefill){
+  addPrefill = prefill || null;
+  addType = (prefill && prefill.type) || 'client';
+  document.querySelectorAll('#addType button').forEach(b => b.classList.toggle('on', b.dataset.t === addType));
+  document.getElementById('addName').value = (prefill && prefill.name) || '';
+  document.getElementById('addAmt').value = '';
+  document.getElementById('addNote').value = '';
+  document.getElementById('addPhone').value = '';
+  document.getElementById('addTitle').textContent = prefill && prefill.name ? 'إضافة كريدي لـ ' + prefill.name : (addType === 'supplier' ? 'مورد جديد' : 'زبون جديد');
+  document.getElementById('addModal').classList.add('show');
+  setTimeout(() => { (prefill && prefill.name ? document.getElementById('addAmt') : document.getElementById('addName')).focus(); }, 150);
+}
+function closeAdd(){ document.getElementById('addModal').classList.remove('show'); }
+function initAdd(){
+  document.getElementById('fab').onclick = () => openAdd(null);
+  document.getElementById('addCancel').onclick = closeAdd;
+  document.getElementById('addModal').addEventListener('click', e => { if (e.target.id === 'addModal') closeAdd(); });
+  document.querySelectorAll('#addType button').forEach(b => b.onclick = () => {
+    addType = b.dataset.t;
+    document.querySelectorAll('#addType button').forEach(x => x.classList.toggle('on', x === b));
+    if (!(addPrefill && addPrefill.name)) document.getElementById('addTitle').textContent = addType === 'supplier' ? 'مورد جديد' : 'زبون جديد';
+  });
+  document.getElementById('addSave').onclick = () => {
+    const name = document.getElementById('addName').value.trim();
+    const amt = parseNum(document.getElementById('addAmt').value) || 0;
+    const note = document.getElementById('addNote').value.trim();
+    const phone = document.getElementById('addPhone').value.trim();
+    if (!name) { document.getElementById('addName').focus(); return; }
+    local.credits.push({ id: 'c'+Date.now()+Math.random().toString(36).slice(2,6), name, type: addType, amount: Math.round(amt*100)/100, note, phone, ts: Date.now() });
+    saveLocal(); closeAdd(); render(); toast('تسجل ✅');
+  };
+}
+
 /* ---------- init ---------- */
 (function init(){
   const cache = localStorage.getItem(LS_CACHE);
@@ -533,6 +624,7 @@ function switchTab(which){
   document.getElementById('dToday').addEventListener('click', () => { curDate = todayStr(); renderProfit(); });
   document.getElementById('dLast').addEventListener('click', () => { const d = [...new Set(orders.map(o=>o.date))].sort().pop(); if (d){ curDate = d; renderProfit(); } });
   curDate = todayStr();
+  initAdd();
   const h = location.hash || '';
   if (h === '#suppliers') { mode = 'suppliers'; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x.dataset.m === 'suppliers')); }
   if (h.indexOf('#profit') === 0) {
