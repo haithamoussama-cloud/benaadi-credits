@@ -334,7 +334,10 @@ function isSupplier(name){ return SUPPLIERS.indexOf(name) > -1 || local.credits.
 function paidFor(customer){
   return avances.filter(a => a.customer === customer).reduce((s,a)=>s+a.amount,0);
 }
-function rowAmt(r){ return (local.overrides && local.overrides[r.id] != null) ? Number(local.overrides[r.id]) : r.amount; }
+function rowOv(r){ const o = local.overrides && local.overrides[r.id]; return (o && typeof o === 'object') ? o : null; }
+function rowAmt(r){ const o = local.overrides && local.overrides[r.id]; if (o == null) return r.amount; return typeof o === 'number' ? Number(o) : Number(o.amount != null ? o.amount : r.amount); }
+function rowDate(r){ const o = rowOv(r); return (o && o.date) ? o.date : r.date; }
+function rowDesc(r){ const o = rowOv(r); return (o && o.desc != null) ? o.desc : (r.desc || 'Credit'); }
 function totals(){
   const map = {};
   rows.forEach(r => { map[r.customer] = (map[r.customer]||0) + rowAmt(r); });
@@ -374,7 +377,7 @@ function loadSheet(){
       const status = c[5] ? String(c[5]).trim() : '';
       const amount = parseNum(c[3]);
       if (!customer || !status.startsWith('جديد') || !(amount > 0)) return;
-      out.push({ id: c[0], date: c[1] ? String(c[1]).slice(0,10) : '', customer, amount, desc: c[4] ? String(c[4]) : '' });
+      out.push({ id: c[0], date: normDate(c[1]), customer, amount, desc: c[4] ? String(c[4]) : '' });
     });
     return out;
   });
@@ -507,7 +510,7 @@ function openSheet(customer){
 
     <div class="sec">
       <h3>Bons</h3>
-      ${mine.map(r => `<div class="detail"><div class="d">${escapeHtml(r.date)}${local.overrides[r.id]!=null?' · edited':''}</div>${escapeHtml(r.desc || 'Credit')} — <b class="num">${nfmt(rowAmt(r))}</b> <button class="x" data-editrow="${r.id}" style="background:none;border:0;color:#0f766e;font-size:11.5px;font-family:inherit;cursor:pointer">Edit</button></div>`).join('')}
+      ${mine.map(r => `<div class="detail"><div class="d">${escapeHtml(rowDate(r))}${local.overrides[r.id]!=null?' · edited':''}</div>${escapeHtml(rowDesc(r))} — <b class="num">${nfmt(rowAmt(r))}</b> <button class="x" data-editrow="${r.id}" style="background:none;border:0;color:#0f766e;font-size:11.5px;font-family:inherit;cursor:pointer">Edit</button></div>`).join('')}
       ${myLocal.map(c => `<div class="detail"><div class="d">${new Date(c.ts).toLocaleDateString('fr-MA')}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</div>${escapeHtml(c.note || 'Credit')} — <b class="num">${nfmt(c.amount||0)}</b> <button class="x" data-editc="${c.id}" style="background:none;border:0;color:#0f766e;font-size:11.5px;font-family:inherit;cursor:pointer">Edit</button> <button class="x" data-dell="${c.id}" style="background:none;border:0;color:#b91c1c;font-size:11.5px;font-family:inherit;cursor:pointer">Delete</button></div>`).join('')}
       ${phone ? `<a href="tel:${escapeHtml(phone)}" style="display:block;text-align:center;background:#e6f4f2;color:#0f766e;font-weight:800;text-decoration:none;border-radius:12px;padding:11px;margin-top:6px">📞 Call ${escapeHtml(phone)}</a>` : ''}
     </div>
@@ -948,14 +951,17 @@ function openEdit(kind, id){
     const c = local.credits.find(x => x.id === id); if(!c) return;
     title.textContent = 'Edit credit';
     body.innerHTML = '<div class="field"><label>Name</label><input id="eName" value="'+escapeHtml(c.name)+'"></div>'+
+      '<div class="field"><label>Date</label><input id="eDate" type="date" value="'+dateOfTs(c.ts)+'"></div>'+
       '<div class="field"><label>Total (DH)</label><input id="eAmt" type="number" inputmode="decimal" value="'+(c.amount||0)+'"></div>'+
       '<div class="field"><label>Note</label><input id="eNote" value="'+escapeHtml(c.note||'')+'"></div>'+
       '<div class="field"><label>Phone</label><input id="ePhone" type="tel" value="'+escapeHtml(c.phone||'')+'"></div>';
   } else {
     const r = rows.find(x => String(x.id) === String(id)); if(!r) return;
-    title.textContent = 'Edit bon (on this phone)';
-    body.innerHTML = '<div class="field"><label>Total (DH)</label><input id="eAmt" type="number" inputmode="decimal" value="'+rowAmt(r)+'"></div>'+
-      '<div class="note" style="padding:4px 0 0">Change is saved on this phone only. Original: '+nfmt(r.amount)+' DH.</div>';
+    title.textContent = 'Edit bon';
+    body.innerHTML = '<div class="field"><label>Date</label><input id="eDate" type="date" value="'+rowDate(r)+'"></div>'+
+      '<div class="field"><label>Description</label><input id="eDesc" value="'+escapeHtml(rowDesc(r))+'"></div>'+
+      '<div class="field"><label>Total (DH)</label><input id="eAmt" type="number" inputmode="decimal" value="'+rowAmt(r)+'"></div>'+
+      '<div class="note" style="padding:4px 0 0">Saved on this phone. Original: '+nfmt(r.amount)+' DH.</div>';
   }
   document.getElementById('editModal').classList.add('show');
   setTimeout(()=>{ const el=document.getElementById('eAmt'); if(el){ el.focus(); el.select && el.select(); } },150);
@@ -981,13 +987,21 @@ function saveEdit(){
       saveAvances();
     }
     c.name = newName; c.amount = Math.round(v*100)/100;
+    const nd = document.getElementById('eDate') && document.getElementById('eDate').value;
+    if (nd) c.ts = new Date(nd+'T12:00:00').getTime();
     c.note = document.getElementById('eNote').value.trim();
     c.phone = document.getElementById('ePhone').value.trim();
     saveLocal();
   } else {
     const v = parseFloat(String(amtEl.value).replace(',','.'));
     if(isNaN(v) || v<0){ amtEl.focus(); return; }
-    local.overrides[id] = Math.round(v*100)/100; saveLocal();
+    const r = rows.find(x => String(x.id) === String(id)) || {};
+    local.overrides[id] = {
+      amount: Math.round(v*100)/100,
+      date: (document.getElementById('eDate') && document.getElementById('eDate').value) || r.date || '',
+      desc: (document.getElementById('eDesc') && document.getElementById('eDesc').value.trim()) || ''
+    };
+    saveLocal();
   }
   const cust = (k==='pay') ? (avances.find(a=>a.id===id)||{}).customer : (k==='credit' ? (local.credits.find(c=>c.id===id)||{}).name : (rows.find(r=>String(r.id)===String(id))||{}).customer);
   closeEdit(); render(); if (cust) openSheet(cust);
