@@ -281,12 +281,20 @@
   </div>
 </div>
 
+<div class="modal" id="editModal">
+  <div class="mcard">
+    <h3 id="editTitle">Edit</h3>
+    <div id="editBody"></div>
+    <div class="mbtns"><button class="cancel" id="editCancel">Cancel</button><button class="save" id="editSave">Save</button></div>
+  </div>
+</div>
+
 <div class="copied" id="toast"></div>
 
 <script>
 const SHEET_ID = '1-2-1mlYiGntwPtJp2EzCL2SWDM5cjFAPDiWUgTiW-_A';
 const SHEET_NAME = 'الديون';
-const SUPPLIERS = ['سعيد بن عدي','Dar Alwan','Droguerie Dar Alwan','مدرسة الوفاء','تيكيدا','مراكش'];
+const SUPPLIERS = ['سعيد بن عدي','Dar Alwan','Droguerie Dar Alwan','مدرسة الوفاء','تيكيدا','مراكش','Distral','Chimicolor','Arcool','Maystro','Ben Aawich','Aawich','Jafeep','Oudacia','Abrdi'];
 const LS_KEY = 'benaadi_avances_v2';
 const LS_CACHE = 'benaadi_debts_cache_v2';
 const LS_LOCAL = 'benaadi_local_v2';
@@ -294,7 +302,7 @@ const LS_LOCAL = 'benaadi_local_v2';
 let rows = [];          // [{id,date,customer,amount,desc}]
 let avances = loadAvances();
 let local = loadLocal();
-function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [], promises: v.promises || [] }; } catch(e){ return { credits: [], promises: [] }; } }
+function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [], promises: v.promises || [], overrides: v.overrides || {} }; } catch(e){ return { credits: [], promises: [], overrides: {} }; } }
 function saveLocal(){ localStorage.setItem(LS_LOCAL, JSON.stringify(local)); }
 let mode = 'clients'; // clients | suppliers
 let openCustomer = null;
@@ -326,9 +334,10 @@ function isSupplier(name){ return SUPPLIERS.indexOf(name) > -1 || local.credits.
 function paidFor(customer){
   return avances.filter(a => a.customer === customer).reduce((s,a)=>s+a.amount,0);
 }
+function rowAmt(r){ return (local.overrides && local.overrides[r.id] != null) ? Number(local.overrides[r.id]) : r.amount; }
 function totals(){
   const map = {};
-  rows.forEach(r => { map[r.customer] = (map[r.customer]||0) + r.amount; });
+  rows.forEach(r => { map[r.customer] = (map[r.customer]||0) + rowAmt(r); });
   local.credits.forEach(c => { map[c.name] = (map[c.name]||0) + (c.amount||0); });
   Object.keys(map).forEach(c => { map[c] = Math.max(0, Math.round((map[c] - paidFor(c))*100)/100); });
   return map;
@@ -473,7 +482,7 @@ function openSheet(customer){
   const mine = rows.filter(r => r.customer === customer);
   const myLocal = local.credits.filter(c => c.name === customer);
   const phone = (myLocal.find(c => c.phone) || {}).phone || '';
-  const gross = mine.reduce((s,r)=>s+r.amount,0);
+  const gross = mine.reduce((s,r)=>s+rowAmt(r),0);
   const paid = paidFor(customer);
   const rest = Math.max(0, Math.round((gross - paid)*100)/100);
   const pays = avances.filter(a => a.customer === customer).sort((a,b)=> b.ts - a.ts);
@@ -498,8 +507,8 @@ function openSheet(customer){
 
     <div class="sec">
       <h3>Bons</h3>
-      ${mine.map(r => `<div class="detail"><div class="d">${escapeHtml(r.date)}</div>${escapeHtml(r.desc || 'Credit')} — <b class="num">${nfmt(r.amount)}</b></div>`).join('')}
-      ${myLocal.map(c => `<div class="detail"><div class="d">${new Date(c.ts).toLocaleDateString('fr-MA')}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</div>${escapeHtml(c.note || 'Credit')} — <b class="num">${nfmt(c.amount||0)}</b> <button class="x" data-dell="${c.id}" style="background:none;border:0;color:#b91c1c;font-size:11.5px;font-family:inherit;cursor:pointer">Delete</button></div>`).join('')}
+      ${mine.map(r => `<div class="detail"><div class="d">${escapeHtml(r.date)}${local.overrides[r.id]!=null?' · edited':''}</div>${escapeHtml(r.desc || 'Credit')} — <b class="num">${nfmt(rowAmt(r))}</b> <button class="x" data-editrow="${r.id}" style="background:none;border:0;color:#0f766e;font-size:11.5px;font-family:inherit;cursor:pointer">Edit</button></div>`).join('')}
+      ${myLocal.map(c => `<div class="detail"><div class="d">${new Date(c.ts).toLocaleDateString('fr-MA')}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</div>${escapeHtml(c.note || 'Credit')} — <b class="num">${nfmt(c.amount||0)}</b> <button class="x" data-editc="${c.id}" style="background:none;border:0;color:#0f766e;font-size:11.5px;font-family:inherit;cursor:pointer">Edit</button> <button class="x" data-dell="${c.id}" style="background:none;border:0;color:#b91c1c;font-size:11.5px;font-family:inherit;cursor:pointer">Delete</button></div>`).join('')}
       ${phone ? `<a href="tel:${escapeHtml(phone)}" style="display:block;text-align:center;background:#e6f4f2;color:#0f766e;font-weight:800;text-decoration:none;border-radius:12px;padding:11px;margin-top:6px">📞 Call ${escapeHtml(phone)}</a>` : ''}
     </div>
 
@@ -529,7 +538,7 @@ function openSheet(customer){
 
     <div class="sec">
       <h3>Recorded AV (${pays.length})</h3>
-      ${pays.length ? pays.map(p => `<div class="payh"><div class="a num">${nfmt(p.amount)}</div><div class="m">${new Date(p.ts).toLocaleDateString('fr-MA')}</div><button class="x" data-del="${p.id}">Delete</button></div>`).join('') : '<div class="note">No payments yet.</div>'}
+      ${pays.length ? pays.map(p => `<div class="payh"><div class="a num">${nfmt(p.amount)}</div><div class="m">${dateOfTs(p.ts)}</div><button class="x" data-editp="${p.id}" style="color:#0f766e">Edit</button><button class="x" data-del="${p.id}">Delete</button></div>`).join('') : '<div class="note">No payments yet.</div>'}
       <div class="note">AV are saved on your phone and deducted automatically from the balance. Original total: <b class="num">${nfmt(gross)}</b> DH.</div>
     </div>
 
@@ -828,7 +837,7 @@ function renderPromises(){
   const due=local.promises.filter(p=>!p.done && p.due<=t).sort((a,b2)=> a.due<b2.due ? -1 : 1);
   if(!due.length){ b.style.display='none'; b.innerHTML=''; return; }
   b.style.display='block';
-  b.innerHTML='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:12px 14px"><div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px">📌 Promises due today ('+due.length+')</div>'+due.map(p=>'<div data-c="'+escapeHtml(p.customer)+'" style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed #fed7aa;cursor:pointer"><span style="font-size:13px;font-weight:700">'+escapeHtml(p.customer)+'</span><span class="num" style="font-weight:800;color:#b45309">'+nfmt(p.amount)+' · '+p.due+(p.due<t?' (late)':'')+'</span></div>').join('')+'</div>';
+  b.innerHTML='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:12px 14px"><div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px">📌 Promises due today ('+due.length+')</div>'+due.map(p=>'<div data-c="'+escapeHtml(p.customer)+'" style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed #fed7aa;cursor:pointer"><span style="font-size:13px;font-weight:700">'+escapeHtml(p.customer)+'</span><span class="num" style="font-weight:800;color:'+(p.due<t?'#b91c1c':'#b45309')+'">'+nfmt(p.amount)+' · '+p.due+(p.due<t?' (late)':'')+'</span></div>').join('')+'</div>';
   b.querySelectorAll('[data-c]').forEach(el=>el.onclick=()=>openSheet(el.dataset.c));
 }
 
@@ -922,6 +931,77 @@ function refreshActiveView(){
   else if (document.getElementById('profitView').style.display==='block') renderProfit();
   else render();
 }
+
+
+/* ---------- edit entries ---------- */
+let editCtx = null;
+function openEdit(kind, id){
+  editCtx = { kind, id };
+  const body = document.getElementById('editBody');
+  const title = document.getElementById('editTitle');
+  if (kind === 'pay'){
+    const p = avances.find(a => a.id === id); if(!p) return;
+    title.textContent = 'Edit AV';
+    body.innerHTML = '<div class="field"><label>AV amount (DH)</label><input id="eAmt" type="number" inputmode="decimal" value="'+p.amount+'"></div>'+
+      '<div class="field"><label>Date</label><input id="eDate" type="date" value="'+dateOfTs(p.ts)+'"></div>';
+  } else if (kind === 'credit'){
+    const c = local.credits.find(x => x.id === id); if(!c) return;
+    title.textContent = 'Edit credit';
+    body.innerHTML = '<div class="field"><label>Name</label><input id="eName" value="'+escapeHtml(c.name)+'"></div>'+
+      '<div class="field"><label>Total (DH)</label><input id="eAmt" type="number" inputmode="decimal" value="'+(c.amount||0)+'"></div>'+
+      '<div class="field"><label>Note</label><input id="eNote" value="'+escapeHtml(c.note||'')+'"></div>'+
+      '<div class="field"><label>Phone</label><input id="ePhone" type="tel" value="'+escapeHtml(c.phone||'')+'"></div>';
+  } else {
+    const r = rows.find(x => String(x.id) === String(id)); if(!r) return;
+    title.textContent = 'Edit bon (on this phone)';
+    body.innerHTML = '<div class="field"><label>Total (DH)</label><input id="eAmt" type="number" inputmode="decimal" value="'+rowAmt(r)+'"></div>'+
+      '<div class="note" style="padding:4px 0 0">Change is saved on this phone only. Original: '+nfmt(r.amount)+' DH.</div>';
+  }
+  document.getElementById('editModal').classList.add('show');
+  setTimeout(()=>{ const el=document.getElementById('eAmt'); if(el){ el.focus(); el.select && el.select(); } },150);
+}
+function closeEdit(){ document.getElementById('editModal').classList.remove('show'); editCtx = null; }
+function saveEdit(){
+  if(!editCtx) return;
+  const k = editCtx.kind, id = editCtx.id;
+  const amtEl = document.getElementById('eAmt');
+  if (k === 'pay'){
+    const p = avances.find(a => a.id === id); if(!p) return closeEdit();
+    const v = parseFloat(String(amtEl.value).replace(',','.')); if(!(v>0)){ amtEl.focus(); return; }
+    const d = document.getElementById('eDate').value || dateOfTs(p.ts);
+    p.amount = Math.round(v*100)/100; p.ts = new Date(d+'T12:00:00').getTime();
+    saveAvances();
+  } else if (k === 'credit'){
+    const c = local.credits.find(x => x.id === id); if(!c) return closeEdit();
+    const v = parseFloat(String(amtEl.value).replace(',','.')); if(isNaN(v)){ amtEl.focus(); return; }
+    const newName = (document.getElementById('eName').value||'').trim() || c.name;
+    if (newName !== c.name){
+      avances.forEach(a => { if(a.customer === c.name) a.customer = newName; });
+      local.promises.forEach(p => { if(p.customer === c.name) p.customer = newName; });
+      saveAvances();
+    }
+    c.name = newName; c.amount = Math.round(v*100)/100;
+    c.note = document.getElementById('eNote').value.trim();
+    c.phone = document.getElementById('ePhone').value.trim();
+    saveLocal();
+  } else {
+    const v = parseFloat(String(amtEl.value).replace(',','.'));
+    if(isNaN(v) || v<0){ amtEl.focus(); return; }
+    local.overrides[id] = Math.round(v*100)/100; saveLocal();
+  }
+  const cust = (k==='pay') ? (avances.find(a=>a.id===id)||{}).customer : (k==='credit' ? (local.credits.find(c=>c.id===id)||{}).name : (rows.find(r=>String(r.id)===String(id))||{}).customer);
+  closeEdit(); render(); if (cust) openSheet(cust);
+}
+document.addEventListener('click', function(e){
+  const t = e.target;
+  if(!t || !t.dataset) return;
+  if (t.dataset.editc) { e.stopPropagation(); openEdit('credit', t.dataset.editc); }
+  else if (t.dataset.editp) { e.stopPropagation(); openEdit('pay', t.dataset.editp); }
+  else if (t.dataset.editrow) { e.stopPropagation(); openEdit('row', t.dataset.editrow); }
+});
+document.getElementById('editCancel').onclick = closeEdit;
+document.getElementById('editSave').onclick = saveEdit;
+document.getElementById('editModal').addEventListener('click', function(e){ if(e.target.id==='editModal') closeEdit(); });
 
 /* ---- wiring ---- */
 const __baseRender = render;
