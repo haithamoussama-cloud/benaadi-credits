@@ -302,7 +302,7 @@ const LS_LOCAL = 'benaadi_local_v2';
 let rows = [];          // [{id,date,customer,amount,desc}]
 let avances = loadAvances();
 let local = loadLocal();
-function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [], promises: v.promises || [], overrides: v.overrides || {} }; } catch(e){ return { credits: [], promises: [], overrides: {} }; } }
+function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [], promises: v.promises || [], overrides: v.overrides || {}, hidden: v.hidden || {} }; } catch(e){ return { credits: [], promises: [], overrides: {}, hidden: {} }; } }
 function saveLocal(){ localStorage.setItem(LS_LOCAL, JSON.stringify(local)); }
 let mode = 'clients'; // clients | suppliers
 let openCustomer = null;
@@ -342,7 +342,7 @@ function totals(){
   const map = {};
   rows.forEach(r => { map[r.customer] = (map[r.customer]||0) + rowAmt(r); });
   local.credits.forEach(c => { map[c.name] = (map[c.name]||0) + (c.amount||0); });
-  Object.keys(map).forEach(c => { map[c] = Math.max(0, Math.round((map[c] - paidFor(c))*100)/100); });
+  Object.keys(map).forEach(c => { if (local.hidden && local.hidden[c]) { delete map[c]; return; } map[c] = Math.max(0, Math.round((map[c] - paidFor(c))*100)/100); });
   return map;
 }
 
@@ -587,6 +587,9 @@ function openSheet(customer){
       <div class="quick" style="margin-top:0">
         <button id="btnStatement" style="flex:1;background:#0f766e;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:13px">🧾 Statement (PDF)</button>
         <button id="btnStmtShare" style="flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:800;font-size:13px">📤 Send statement</button>
+      </div>
+      <div class="quick" style="margin-top:8px">
+        <button id="btnRemoveCust" style="flex:1;background:#fff;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:12px;font-weight:800;font-size:13px">✔ Mark paid · Remove</button>
       </div>
     </div>
   `;
@@ -1103,6 +1106,14 @@ openSheet = function(customer){
     };
     document.getElementById('btnStatement').onclick=()=>printStatement(customer);
     document.getElementById('btnStmtShare').onclick=()=>shareStatement(customer);
+    document.getElementById('btnRemoveCust').onclick=()=>{
+      if(!confirm('Remove '+customer+' from the list? (paid / settled)')) return;
+      local.credits=local.credits.filter(c=>c.name!==customer);
+      avances=avances.filter(a=>a.customer!==customer); saveAvances();
+      local.promises=local.promises.filter(p=>p.customer!==customer);
+      local.hidden=local.hidden||{}; local.hidden[customer]=true; saveLocal();
+      closeSheet(); render(); toast('Removed ✅');
+    };
   }
 };
 
