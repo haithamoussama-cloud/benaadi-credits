@@ -188,7 +188,7 @@
       <h1>Credit & Daily Profits</h1>
       <small>BENAADI PEINTURE</small>
     </div>
-    <div style="display:flex;gap:6px"><button class="refresh" id="btnShare">Share</button><button class="refresh" id="btnRefresh">Refresh</button></div>
+    <div style="display:flex;gap:6px"><button class="refresh" id="btnShare">Share</button><button class="refresh" id="btnBackup">Backup</button><button class="refresh" id="btnRefresh">Refresh</button></div>
   </div>
   <div class="total">
     <div>
@@ -443,6 +443,18 @@ function todayStr(){
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
+function dayDiff(due){ const t=new Date(todayStr()+'T00:00:00'); const d=new Date(due+'T00:00:00'); return Math.round((d-t)/86400000); }
+function addDays(ds,n){ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function promiseFor(name){ const open=local.promises.filter(p=>!p.done && p.customer===name); if(!open.length) return null; open.sort((a,b)=> a.due<b.due?-1:1); return open[0]; }
+function grossFor(name){ let g=rows.filter(r=>r.customer===name).reduce((s,r)=>s+rowAmt(r),0); local.credits.forEach(c=>{ if(c.name===name) g+=(c.amount||0); }); return Math.round(g*100)/100; }
+function oldestDays(name){
+  let oldest=null;
+  rows.filter(r=>r.customer===name).forEach(r=>{ const d=rowDate(r); if(d && (!oldest||d<oldest)) oldest=d; });
+  local.credits.forEach(c=>{ if(c.name===name){ const d=dateOfTs(c.ts); if(d && (!oldest||d<oldest)) oldest=d; } });
+  if(!oldest) return null;
+  return -dayDiff(oldest);
+}
+
 /* ---------- rendering ---------- */
 function render(){
   const q = document.getElementById('q').value.trim().toLowerCase();
@@ -450,7 +462,8 @@ function render(){
   let names = Object.keys(map);
   names = names.filter(n => mode === 'suppliers' ? isSupplier(n) : !isSupplier(n));
   if (q) names = names.filter(n => n.toLowerCase().indexOf(q) > -1);
-  names.sort((a,b) => map[b] - map[a]);
+  const prio = n => { const p = promiseFor(n); if(!p) return 3; const d = dayDiff(p.due); return d <= 0 ? 0 : (d === 1 ? 1 : 2); };
+  names.sort((a,b) => prio(a) - prio(b) || map[b] - map[a]);
 
   const sum = names.reduce((s,n)=>s+map[n],0);
   document.getElementById('totVal').textContent = nfmt(sum);
@@ -464,13 +477,26 @@ function render(){
     const el = document.createElement('div');
     el.className = 'cust' + (amt <= 0 ? ' paid' : '');
     const initials = n.replace(/^Droguerie\s+/i,'').trim().slice(0,2);
+    const p = promiseFor(n);
+    let nameColor = '', badge = '';
+    if (p) {
+      const d = dayDiff(p.due);
+      if (d < 0) { nameColor = '#b91c1c'; badge = '<span class="tag" style="background:#fee2e2;color:#b91c1c">Late ' + (-d) + 'd</span>'; }
+      else if (d === 0) { nameColor = '#dc2626'; badge = '<span class="tag" style="background:#fee2e2;color:#dc2626">Promise today</span>'; }
+      else if (d === 1) { nameColor = '#ea580c'; badge = '<span class="tag" style="background:#fff4e5;color:#ea580c">Tomorrow</span>'; }
+      else { badge = '<span class="tag" style="background:#eef2ff;color:#4f46e5">Promise ' + p.due.slice(5) + '</span>'; }
+    }
+    const gTotal = grossFor(n), gPaid = paidFor(n);
+    const pct = gTotal > 0 ? Math.min(100, Math.round(gPaid / gTotal * 100)) : 0;
+    let subTxt = amt <= 0 ? 'Paid' : ('Remaining · Paid ' + pct + '%');
+    if (amt > 0) { const od = oldestDays(n); if (od != null && od > 30) subTxt += ' · <span style="color:#b91c1c;font-weight:700">Old ' + od + 'd</span>'; }
     el.innerHTML = `
       <div class="avatar">${escapeHtml(initials)}</div>
       <div class="who">
-        <div class="name">${escapeHtml(n)}${isSupplier(n) ? '<span class="tag sup">Supplier</span>' : ''}</div>
-        <div class="sub">${amt <= 0 ? 'Paid' : 'Remaining'}</div>
+        <div class="name"${nameColor ? ' style="color:' + nameColor + '"' : ''}>${escapeHtml(n)}${isSupplier(n) ? '<span class="tag sup">Supplier</span>' : ''}${badge}</div>
+        <div class="sub">${subTxt}</div>
       </div>
-      <div class="amt num">${nfmt(amt)}<small>DH</small></div>`;
+      <div class="amt num"${nameColor ? ' style="color:' + nameColor + '"' : ''}>${nfmt(amt)}<small>DH</small></div>`;
     el.addEventListener('click', () => openSheet(n));
     list.appendChild(el);
   });
@@ -838,10 +864,25 @@ function renderPromises(){
   const b=document.getElementById('promBanner');
   const t=todayStr();
   const due=local.promises.filter(p=>!p.done && p.due<=t).sort((a,b2)=> a.due<b2.due ? -1 : 1);
-  if(!due.length){ b.style.display='none'; b.innerHTML=''; return; }
+  const tm=addDays(t,1);
+  const soon=local.promises.filter(p=>!p.done && p.due===tm);
+  if(!due.length && !soon.length){ b.style.display='none'; b.innerHTML=''; return; }
   b.style.display='block';
-  b.innerHTML='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:12px 14px"><div style="font-weight:800;color:#b45309;font-size:13px;margin-bottom:4px">📌 Promises due today ('+due.length+')</div>'+due.map(p=>'<div data-c="'+escapeHtml(p.customer)+'" style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed #fed7aa;cursor:pointer"><span style="font-size:13px;font-weight:700">'+escapeHtml(p.customer)+'</span><span class="num" style="font-weight:800;color:'+(p.due<t?'#b91c1c':'#b45309')+'">'+nfmt(p.amount)+' · '+p.due+(p.due<t?' (late)':'')+'</span></div>').join('')+'</div>';
+  const row = (p, late) => '<div data-c="'+escapeHtml(p.customer)+'" style="display:flex;justify-content:space-between;padding:7px 0;border-top:1px dashed #fed7aa;cursor:pointer"><span style="font-size:13px;font-weight:700">'+escapeHtml(p.customer)+'</span><span class="num" style="font-weight:800;color:'+(late?'#b91c1c':'#b45309')+'">'+nfmt(p.amount)+' · '+p.due+(late?' (late)':'')+'</span></div>';
+  let html='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:12px 14px">';
+  html+='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:800;color:#b45309;font-size:13px">📌 Promises due today ('+due.length+')</div><button id="waRemind" style="background:#0f766e;border:0;color:#fff;font-weight:800;font-family:inherit;font-size:11.5px;border-radius:10px;padding:6px 10px;cursor:pointer">WhatsApp reminder</button></div>';
+  html+=due.map(p=>row(p, p.due<t)).join('');
+  if(soon.length){ html+='<div style="font-weight:800;color:#ea580c;font-size:12.5px;margin-top:8px">Tomorrow ('+soon.length+')</div>'+soon.map(p=>row(p,false)).join(''); }
+  html+='</div>';
+  b.innerHTML=html;
   b.querySelectorAll('[data-c]').forEach(el=>el.onclick=()=>openSheet(el.dataset.c));
+  const wb=document.getElementById('waRemind');
+  if(wb) wb.onclick=(e)=>{ e.stopPropagation();
+    let txt='📌 Promises — '+t+'\n';
+    due.forEach(p=>{ txt+=p.customer+' — '+nfmt(p.amount)+' DH · '+p.due+(p.due<t?' (late)':'')+'\n'; });
+    if(soon.length){ txt+='\nTomorrow '+tm+'\n'; soon.forEach(p=>{ txt+=p.customer+' — '+nfmt(p.amount)+' DH\n'; }); }
+    window.open('https://wa.me/212661436571?text='+encodeURIComponent(txt),'_blank');
+  };
 }
 
 /* ---- 5) statement ---- */
@@ -1078,6 +1119,18 @@ if (document.readyState !== 'loading') {
   const ts=document.getElementById('tabStats'); if(ts && !ts.dataset.b){ ts.dataset.b='1'; ts.addEventListener('click', ()=>switchTab('stats')); }
   const lq=document.getElementById('logQ'); if(lq && !lq.dataset.b){ lq.dataset.b='1'; lq.addEventListener('input', renderLog); }
 }
+
+/* ---- backup ---- */
+(function(){
+  const bb=document.getElementById('btnBackup');
+  if(bb) bb.addEventListener('click', function(){
+    const data={ exportedAt:new Date().toISOString(), rows:rows, orders:orders, expenses:expenses, avances:avances, local:local };
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='benaadi-credit-backup-'+todayStr()+'.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    toast('Backup downloaded ✅');
+  });
+})();
 </script>
 
 </body>
