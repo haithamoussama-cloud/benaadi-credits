@@ -817,7 +817,7 @@ async function shareSummary(){
 /* ---- 2) log of movements ---- */
 function allEvents(){
   const ev=[];
-  rows.forEach(r=>ev.push({type:'credit', ts:r.date, customer:r.customer, amount:r.amount, note:r.desc||'Credit'}));
+  rows.forEach(r=>ev.push({type:'credit', ts:rowDate(r), customer:r.customer, amount:rowAmt(r), note:rowDesc(r)}));
   local.credits.forEach(c=>ev.push({type:'credit', ts:dateOfTs(c.ts), customer:c.name, amount:c.amount||0, note:c.note||'New credit'}));
   avances.forEach(a=>ev.push({type:'pay', ts:dateOfTs(a.ts), customer:a.customer, amount:a.amount, note:'AV'}));
   ev.sort((a,b)=> a.ts<b.ts ? 1 : a.ts>b.ts ? -1 : 0);
@@ -829,9 +829,20 @@ function renderLog(){
   if(q) ev=ev.filter(e=>e.customer.toLowerCase().indexOf(q)>-1);
   const el=document.getElementById('logList');
   if(!ev.length){ el.innerHTML='<div class="note">No activity yet.</div>'; return; }
-  el.innerHTML=ev.slice(0,250).map(e=>{
-    const pay=e.type==='pay';
-    return '<div class="cust" data-c="'+escapeHtml(e.customer)+'"><div class="avatar" style="'+(pay?'background:#e7f6ee;color:#0f766e':'background:#fff1f1;color:#b91c1c')+'">'+(pay?'↓':'+')+'</div><div class="who"><div class="name">'+escapeHtml(e.customer)+'</div><div class="sub">'+e.ts+' · '+escapeHtml(String(e.note).slice(0,60))+'</div></div><div class="amt num" style="color:'+(pay?'var(--good)':'var(--bad)')+'">'+(pay?'−':'+')+nfmt(e.amount)+'</div></div>';
+  const g={};
+  ev.forEach(e=>{
+    const k=e.customer.trim().toLowerCase();
+    const x=g[k]||(g[k]={name:e.customer, credit:0, pay:0, last:'', n:0});
+    x.n++;
+    if(e.type==='credit') x.credit+=e.amount; else x.pay+=e.amount;
+    if(e.ts > x.last) x.last=e.ts;
+  });
+  const list=Object.values(g).sort((a,b)=> a.last<b.last?1:-1);
+  el.innerHTML=list.map(x=>{
+    const net=Math.round((x.credit-x.pay)*100)/100;
+    const col=net>0?'var(--bad)':(net<0?'var(--good)':'var(--muted)');
+    const sub=x.last+' · '+x.n+' movements · Credits '+nfmt(x.credit)+(x.pay?' · AV '+nfmt(x.pay):'');
+    return '<div class="cust" data-c="'+escapeHtml(x.name)+'"><div class="avatar" style="'+(net>0?'background:#fff1f1;color:#b91c1c':'background:#e7f6ee;color:#0f766e')+'">'+(net>0?'+':'↓')+'</div><div class="who"><div class="name">'+escapeHtml(x.name)+'</div><div class="sub">'+sub+'</div></div><div class="amt num" style="color:'+col+'">'+nfmt(Math.abs(net))+'</div></div>';
   }).join('');
   el.querySelectorAll('[data-c]').forEach(n=>n.onclick=()=>openSheet(n.dataset.c));
 }
