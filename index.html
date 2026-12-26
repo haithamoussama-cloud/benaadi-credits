@@ -307,7 +307,7 @@ const LS_LOCAL = 'benaadi_local_v2';
 let rows = [];          // [{id,date,customer,amount,desc}]
 let avances = loadAvances();
 let local = loadLocal();
-function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}'); return { credits: v.credits || [], promises: v.promises || [], overrides: v.overrides || {}, hidden: v.hidden || {} }; } catch(e){ return { credits: [], promises: [], overrides: {}, hidden: {} }; } }
+function loadLocal(){ try { const v = JSON.parse(localStorage.getItem(LS_LOCAL) || '{}') || {}; const arr = x => Array.isArray(x) ? x : []; return { credits: arr(v.credits), promises: arr(v.promises), overrides: (v.overrides && typeof v.overrides==='object' && !Array.isArray(v.overrides)) ? v.overrides : {}, hidden: (v.hidden && typeof v.hidden==='object' && !Array.isArray(v.hidden)) ? v.hidden : {} }; } catch(e){ return { credits: [], promises: [], overrides: {}, hidden: {} }; } }
 function saveLocal(){ localStorage.setItem(LS_LOCAL, JSON.stringify(local)); }
 let mode = 'clients'; // clients | suppliers
 let openCustomer = null;
@@ -764,9 +764,8 @@ function initAdd(){
 (function init(){
   const cache = localStorage.getItem(LS_CACHE);
   if (cache) { try { const c = JSON.parse(cache); if (Array.isArray(c)) rows = c; else { rows = c.rows||[]; orders = c.orders||[]; expenses = c.expenses||[]; } } catch(e){} }
-  render();
-  refresh();
-  document.getElementById('q').addEventListener('input', render);
+  const __on=(id,ev,fn)=>{ const el=document.getElementById(id); if(el) el.addEventListener(ev,fn); };
+  __on('q','input', render);
   document.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', function(){
     mode = this.dataset.m;
     document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === this));
@@ -790,11 +789,14 @@ function initAdd(){
   }
   document.getElementById('backdrop').addEventListener('click', closeSheet);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  try { render(); } catch(e){ console.error('render', e); }
+  try { refresh(); } catch(e){ console.error('refresh', e); }
 })();
 </script>
 
 <script>
 /* ================= EXTENSIONS ================= */
+window.addEventListener('error', function(e){ try { if(typeof toast==='function') toast('⚠️ ' + (e.message||'Error')); } catch(_){} });
 function parseLocalDate(d){ return new Date(d + 'T12:00:00'); }
 function dateOfTs(ts){ const d=new Date(ts); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function daysSince(d){ return Math.round((parseLocalDate(todayStr()) - parseLocalDate(d))/86400000); }
@@ -1081,9 +1083,9 @@ document.getElementById('editModal').addEventListener('click', function(e){ if(e
 /* ---- wiring ---- */
 const __baseRender = render;
 render = function(){
-  __baseRender();
-  decorateList();
-  renderPromises();
+  try { __baseRender(); } catch(e){ console.error('baseRender', e); }
+  try { decorateList(); } catch(e){ console.error('decorate', e); }
+  try { renderPromises(); } catch(e){ console.error('promises', e); }
 };
 
 const __baseSwitchTab = switchTab;
@@ -1102,11 +1104,7 @@ switchTab = function(which){
   document.getElementById('promBanner').style.display = credit ? document.getElementById('promBanner').style.display : 'none';
   if(!credit) document.getElementById('empty').style.display='none';
   ['tabCredit','tabProfit','tabLog','tabStats','tabCollect'].forEach(id=>document.getElementById(id).classList.toggle('on', id === (credit?'tabCredit':profit?'tabProfit':log?'tabLog':collect?'tabCollect':'tabStats')));
-  if (credit) render();
-  else if (profit) renderProfit();
-  else if (log) renderLog();
-  else if (collect) renderCollect();
-  else renderStats();
+  try { if (credit) render(); else if (profit) renderProfit(); else if (log) renderLog(); else if (collect) renderCollect(); else renderStats(); } catch(e){ console.error('switchTab', e); }
 };
 
 function renderCollect(){
