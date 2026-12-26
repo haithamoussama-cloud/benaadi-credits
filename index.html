@@ -821,7 +821,7 @@ function allEvents(){
   local.credits.forEach(c=>ev.push({type:'credit', ts:dateOfTs(c.ts), customer:c.name, amount:c.amount||0, note:c.note||'New credit'}));
   avances.forEach(a=>ev.push({type:'pay', ts:dateOfTs(a.ts), customer:a.customer, amount:a.amount, note:'AV'}));
   ev.sort((a,b)=> a.ts<b.ts ? 1 : a.ts>b.ts ? -1 : 0);
-  return ev;
+  return ev.filter(e=> !(local.hidden && local.hidden[e.customer]));
 }
 function renderLog(){
   const q=(document.getElementById('logQ').value||'').trim().toLowerCase();
