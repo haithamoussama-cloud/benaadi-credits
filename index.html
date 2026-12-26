@@ -231,12 +231,17 @@
   <button id="tabCredit" class="on"><span class="ic">💳</span>Credit</button>
   <button id="tabProfit"><span class="ic">📈</span>Daily profits</button>
   <button id="tabLog"><span class="ic">🧾</span>Activity</button>
+  <button id="tabCollect"><span class="ic">💰</span>Collect</button>
   <button id="tabStats"><span class="ic">📊</span>Statistics</button>
 </div>
 
 <div id="logView" style="display:none">
   <div class="tools"><input class="search" id="logQ" placeholder="Search customer…" autocomplete="off"></div>
   <div class="list" id="logList"></div>
+</div>
+
+<div id="collectView" style="display:none">
+  <div class="list" id="collectList" style="padding-top:14px"></div>
 </div>
 
 <div id="statsView" style="display:none">
@@ -1086,6 +1091,8 @@ switchTab = function(which){
   const profit = which === 'profit';
   const log = which === 'log';
   const stats = which === 'stats';
+  const collect = which === 'collect';
+  document.getElementById('collectView').style.display = collect ? 'block' : 'none';
   document.getElementById('profitView').style.display = profit ? 'block' : 'none';
   document.getElementById('logView').style.display = log ? 'block' : 'none';
   document.getElementById('statsView').style.display = stats ? 'block' : 'none';
@@ -1093,12 +1100,34 @@ switchTab = function(which){
   document.querySelector('.tools').style.display = credit ? 'flex' : 'none';
   document.getElementById('promBanner').style.display = credit ? document.getElementById('promBanner').style.display : 'none';
   if(!credit) document.getElementById('empty').style.display='none';
-  ['tabCredit','tabProfit','tabLog','tabStats'].forEach(id=>document.getElementById(id).classList.toggle('on', id === (credit?'tabCredit':profit?'tabProfit':log?'tabLog':'tabStats')));
+  ['tabCredit','tabProfit','tabLog','tabStats','tabCollect'].forEach(id=>document.getElementById(id).classList.toggle('on', id === (credit?'tabCredit':profit?'tabProfit':log?'tabLog':collect?'tabCollect':'tabStats')));
   if (credit) render();
   else if (profit) renderProfit();
   else if (log) renderLog();
+  else if (collect) renderCollect();
   else renderStats();
 };
+
+function renderCollect(){
+  const map = totals();
+  const names = Object.keys(map).filter(n=>!isSupplier(n) && map[n] > 0.005);
+  const groups = { late: [], today: [], week: [], none: [] };
+  names.forEach(n=>{
+    const p = promiseFor(n);
+    let g = 'none';
+    if (p) { const d = dayDiff(p.due); g = d < 0 ? 'late' : d === 0 ? 'today' : d <= 7 ? 'week' : 'none'; }
+    groups[g].push({ n, amt: map[n], p });
+  });
+  const sum = a => a.reduce((s,x)=>s+x.amt,0);
+  const el = document.getElementById('collectList');
+  const sec = (title, arr, color) => arr.length ? '<div class="sec" style="padding:10px 0 0"><h3 style="color:'+color+'">'+title+' ('+arr.length+') · '+nfmt(sum(arr))+' DH</h3>'+arr.sort((a,b)=>b.amt-a.amt).map(x=>'<div class="cust" data-c="'+escapeHtml(x.n)+'"><div class="avatar" style="background:#fff1f1;color:'+color+'">+</div><div class="who"><div class="name" style="color:'+color+'">'+escapeHtml(x.n)+'</div><div class="sub">'+(x.p? ('Promise '+x.p.due+(x.p.amount?' · '+nfmt(x.p.amount)+' DH':'')) : 'No promise')+'</div></div><div class="amt num" style="color:'+color+'">'+nfmt(x.amt)+'</div></div>').join('')+'</div>' : '';
+  el.innerHTML = '<div style="background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)"><div style="color:var(--muted);font-size:11.5px">To collect today</div><b class="num" style="font-size:22px;color:var(--bad)">'+nfmt(sum(groups.late)+sum(groups.today))+' DH</b><div style="font-size:11.5px;color:var(--muted);margin-top:4px">This week: '+nfmt(sum(groups.week))+' DH · All credit: '+nfmt(sum(names.map(n=>({amt:map[n]}))))+' DH</div></div>'
+    + sec('Late', groups.late, '#b91c1c')
+    + sec('Today', groups.today, '#dc2626')
+    + sec('This week', groups.week, '#ea580c')
+    + sec('No promise', groups.none, '#0f766e');
+  el.querySelectorAll('[data-c]').forEach(n=>n.onclick=()=>openSheet(n.dataset.c));
+}
 
 const __baseOpenSheet = openSheet;
 openSheet = function(customer){
@@ -1139,6 +1168,7 @@ if (document.readyState !== 'loading') {
   const bs=document.getElementById('btnShare'); if(bs && !bs.dataset.b){ bs.dataset.b='1'; bs.addEventListener('click', shareSummary); }
   const tl=document.getElementById('tabLog'); if(tl && !tl.dataset.b){ tl.dataset.b='1'; tl.addEventListener('click', ()=>switchTab('log')); }
   const ts=document.getElementById('tabStats'); if(ts && !ts.dataset.b){ ts.dataset.b='1'; ts.addEventListener('click', ()=>switchTab('stats')); }
+  const tcol=document.getElementById('tabCollect'); if(tcol && !tcol.dataset.b){ tcol.dataset.b='1'; tcol.addEventListener('click', ()=>switchTab('collect')); }
   const lq=document.getElementById('logQ'); if(lq && !lq.dataset.b){ lq.dataset.b='1'; lq.addEventListener('input', renderLog); }
 }
 
