@@ -516,7 +516,7 @@ function openSheet(customer){
   const mine = rows.filter(r => r.customer === customer);
   const myLocal = local.credits.filter(c => c.name === customer);
   const phone = (myLocal.find(c => c.phone) || {}).phone || '';
-  const gross = mine.reduce((s,r)=>s+rowAmt(r),0);
+  const gross = mine.reduce((s,r)=>s+rowAmt(r),0) + myLocal.reduce((s,c)=>s+(c.amount||0),0);
   const paid = paidFor(customer);
   const rest = Math.max(0, Math.round((gross - paid)*100)/100);
   const pays = avances.filter(a => a.customer === customer).sort((a,b)=> b.ts - a.ts);
@@ -629,6 +629,7 @@ function closeSheet(){
   document.getElementById('sheet').classList.remove('show');
   document.getElementById('backdrop').classList.remove('show');
   openCustomer = null;
+  try { render(); } catch(e){}
 }
 
 /* ---------- refresh ---------- */
@@ -755,7 +756,7 @@ function initAdd(){
     const pays = collectPays();
     local.credits.push({ id: 'c'+Date.now()+Math.random().toString(36).slice(2,6), name, type: addType, amount: Math.round(amt*100)/100, note, phone, ts: Date.now() });
     pays.forEach((p,i) => avances.push({ id: 'p'+Date.now()+i+Math.random().toString(36).slice(2,6), customer: name, amount: p.amount, ts: new Date(p.date+'T12:00:00').getTime() }));
-    saveAvances(); saveLocal(); closeAdd(); render(); toast('تم الSave ✅');
+    saveAvances(); saveLocal(); closeAdd(); render(); if (typeof openCustomer !== 'undefined' && openCustomer) openSheet(openCustomer); toast('تم الSave ✅');
   };
 }
 
