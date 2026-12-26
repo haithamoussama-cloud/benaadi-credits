@@ -1161,6 +1161,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   document.getElementById('btnShare').addEventListener('click', shareSummary);
   document.getElementById('tabLog').addEventListener('click', ()=>switchTab('log'));
   document.getElementById('tabStats').addEventListener('click', ()=>switchTab('stats'));
+  document.getElementById('tabCollect').addEventListener('click', ()=>switchTab('collect'));
   document.getElementById('logQ').addEventListener('input', renderLog);
 });
 setTimeout(()=>{ const h=location.hash||''; if(h==='#log') switchTab('log'); else if(h==='#stats') switchTab('stats'); }, 300);
